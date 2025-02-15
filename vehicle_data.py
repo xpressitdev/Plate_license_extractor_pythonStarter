@@ -2,38 +2,90 @@
 VEHICLE_BRANDS = {
     'toyota': [
         'avanza', 'innova', 'fortuner', 'rush', 'alphard', 'calya', 'agya',
-        'yaris', 'vios', 'camry', 'corolla', 'altis'
+        'yaris', 'vios', 'camry', 'corolla', 'altis', 'estima', 'harrier',
+        'veloz', 'sienta', 'all new avanza', 'great new avanza', 'all new innova',
+        'kijang innova', 'innova reborn', 'fortuner vrz', 'fortuner grx'
     ],
     'honda': [
-        'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hr-v', 'br-v', 'mobilio',
-        'city', 'freed'
+        'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hrv', 'br-v', 'mobilio',
+        'city', 'freed', 'stream', 'odyssey', 'crv', 'all new jazz', 'jazz rs',
+        'new civic', 'civic turbo', 'all new brv', 'new hrv', 'hrv turbo'
     ],
     'daihatsu': [
-        'xenia', 'terios', 'ayla', 'sigra', 'gran max', 'luxio'
+        'xenia', 'terios', 'ayla', 'sigra', 'gran max', 'granmax', 'luxio', 'sirion',
+        'rocky', 'all new xenia', 'great new xenia', 'great xenia', 'new terios',
+        'all new terios', 'ayla x', 'sigra r', 'gran max blind van'
     ],
     'suzuki': [
-        'ertiga', 'swift', 'ignis', 'baleno', 'sx4', 'apv', 'carry'
+        'ertiga', 'swift', 'ignis', 'baleno', 'sx4', 'apv', 'carry',
+        'xl7', 'jimny', 'all new ertiga', 'ertiga gl', 'new swift', 'swift sport',
+        'new baleno', 'all new carry', 'new carry'
     ],
     'mitsubishi': [
-        'xpander', 'pajero', 'outlander', 'mirage', 'triton'
+        'xpander', 'pajero', 'outlander', 'mirage', 'triton', 'hvac',
+        'delica', 'eclipse', 'cross', 'all new xpander', 'xpander cross',
+        'pajero sport', 'new pajero', 'outlander phev'
     ],
     'nissan': [
-        'grand livina', 'livina', 'x-trail', 'serena', 'terra', 'kicks', 'mirano'
+        'grand livina', 'livina', 'x-trail', 'xtrail', 'serena', 'terra', 'kicks', 'mirano',
+        'juke', 'teana', 'all new livina', 'new xtrail', 'serena highway star',
+        'all new serena', 'kicks e-power'
     ],
     'mercedes': [
         'a-class', 'c-class', 'e-class', 's-class', 'gla', 'glc', 'gle',
-        'c200', 'c300', 'e200', 'e300'
+        'c200', 'c300', 'e200', 'e300', 'cla', 'cls', 'c180', 'c220',
+        'c250', 'e220', 'e250', 'e350', 'a200', 'a180', 'c200 amg', 'c300 amg',
+        'gla200', 'glc300', 'gle400', 'c200k', 'c250 amg'
     ],
     'bmw': [
-        '320i', '520i', '530i', 'x1', 'x3', 'x5', 'x7'
+        '320i', '520i', '530i', 'x1', 'x3', 'x5', 'x7', '318i', '330i',
+        'x4', 'x6', '325i', '523i', '528i', '730i', '740i', '320d', '520d',
+        'x1 sdrive', 'x3 xdrive', '330i m', '320i sport', '520i luxury'
+    ],
+    'mini': [
+        'cooper', 'cooperone', 'countryman', 'clubman', 'cabrio', 
+        'paceman', 'roadster', 'cooper s', 'john cooper', 'cooper works',
+        'cooper s countryman', 'cooper sd', 'john cooper works'
+    ],
+    'audi': [
+        'a1', 'a3', 'a4', 'a5', 'a6', 'q3', 'q5', 'q7', 'tt',
+        'rs3', 'rs4', 'rs6', 's3', 's4', 's5', 'sq5', 'a4 tfsi',
+        'q5 sportback', 'a3 sportback', 'q3 sportback'
+    ],
+    'renault': [
+        'scenic', 'koleos', 'duster', 'captur', 'megane', 'clio',
+        'kadjar', 'talisman', 'new koleos', 'koleos signature',
+        'captur iconic', 'megane rs'
+    ],
+    'kia': [
+        'rio', 'picanto', 'seltos', 'sportage', 'carnival', 'sorento',
+        'cerato', 'optima', 'all new rio', 'new picanto', 'seltos gt',
+        'sportage gt', 'carnival premium'
+    ],
+    'mazda': [
+        '2', '3', '6', 'cx-3', 'cx-5', 'cx-9', 'biante', 'cx-30',
+        'mx-5', 'cx3', 'cx5', 'cx9', 'mazda2', 'mazda3', 'mazda6',
+        'mazda 2 sport', 'mazda 3 sport', 'cx5 gt'
+    ],
+    'hyundai': [
+        'tucson', 'santa fe', 'santafe', 'kona', 'palisade', 'i20', 'i30',
+        'ioniq', 'creta', 'all new tucson', 'new santa fe', 'kona electric',
+        'palisade signature', 'ioniq electric'
+    ],
+    'volkswagen': [
+        'golf', 'polo', 'tiguan', 'touareg', 'passat', 'scirocco',
+        'beetle', 'arteon', 'tsi', 'golf gti', 'tiguan allspace',
+        'polo gti', 'golf r'
     ]
 }
 
 # Common patterns for license plate numbers
 LICENSE_PLATE_PATTERNS = [
-    r'(?:^|\s)([A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)',  # Format: B 1234 ABC
-    r'(?:^|\s)([A-Z]{1,2}\d{1,4}[A-Z]{1,3})(?:\s|$)',        # Format: B1234ABC
-    r'(?:^|\s)([A-Z]{1,2}[-\s]\d{1,4}[-\s][A-Z]{1,3})(?:\s|$)' # Format: B-1234-ABC
+    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{0,3})(?:\s|$)',  # Format: BAK 1234 or B 1234 ABC
+    r'(?:^|\s)([BK][A-Z]{1,2}\d{1,4}[A-Z]{0,3})(?:\s|$)',        # Format: BAK1234 or B1234ABC
+    r'(?:^|\s)([BK][A-Z]{1,2}[-\s]\d{1,4}(?:[-\s][A-Z]{0,3})?)(?:\s|$)', # Format: B-1234 or BAK-1234
+    r'(?:^|\s)([BK][A-Z]{0,2}\s*\d{1,4})(?:\s|$)',  # Format: B 1234 or KG 5678
+    r'(?:^|\s)([BK]\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)'  # Format: B 1234 ABC with optional spaces
 ]
 
 def normalize_brand_name(brand):
@@ -46,18 +98,65 @@ def normalize_brand_name(brand):
         'mercy-benz': 'mercedes',
         'merci': 'mercedes',
         'mercys': 'mercedes',
+        'mercedes-benz': 'mercedes',
+        'mercy benz': 'mercedes',
+        'merc': 'mercedes',
+        'mercedes amg': 'mercedes',
         'toyota/tyt': 'toyota',
         'toyota/toy': 'toyota',
         'tyt': 'toyota',
+        'toy': 'toyota',
+        'all new toyota': 'toyota',
+        'toyota new': 'toyota',
         'honda/hda': 'honda',
         'hda': 'honda',
+        'hond': 'honda',
+        'all new honda': 'honda',
+        'honda new': 'honda',
         'suzuki/szk': 'suzuki',
         'szk': 'suzuki',
+        'suz': 'suzuki',
+        'all new suzuki': 'suzuki',
+        'suzuki new': 'suzuki',
         'daihatsu/dht': 'daihatsu',
         'dht': 'daihatsu',
+        'daih': 'daihatsu',
+        'daihat': 'daihatsu',
+        'all new daihatsu': 'daihatsu',
+        'daihatsu new': 'daihatsu',
         'nissan/nsn': 'nissan',
         'nsn': 'nissan',
-        'bmw/bmw': 'bmw'
+        'niss': 'nissan',
+        'all new nissan': 'nissan',
+        'nissan new': 'nissan',
+        'bmw/bmw': 'bmw',
+        'cooperone': 'mini',
+        'cooper': 'mini',
+        'minicooper': 'mini',
+        'mini cooper': 'mini',
+        'mini-cooper': 'mini',
+        'john cooper': 'mini',
+        'mazda/mzd': 'mazda',
+        'mzd': 'mazda',
+        'maz': 'mazda',
+        'all new mazda': 'mazda',
+        'mazda new': 'mazda',
+        'vw': 'volkswagen',
+        'volkswagon': 'volkswagen',
+        'volks': 'volkswagen',
+        'all new vw': 'volkswagen',
+        'vw new': 'volkswagen',
+        'hyundai/hyu': 'hyundai',
+        'hyu': 'hyundai',
+        'hyun': 'hyundai',
+        'all new hyundai': 'hyundai',
+        'hyundai new': 'hyundai',
+        'mitsubishi/mit': 'mitsubishi',
+        'mit': 'mitsubishi',
+        'mits': 'mitsubishi',
+        'mitsu': 'mitsubishi',
+        'all new mitsubishi': 'mitsubishi',
+        'mitsubishi new': 'mitsubishi'
     }
     return brand_mapping.get(brand, brand)
 

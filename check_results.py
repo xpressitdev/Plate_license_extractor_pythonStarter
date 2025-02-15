@@ -11,8 +11,16 @@ def check_processed_data():
     latest_file = processed_files[-1]
     print(f"\nAnalyzing file: {latest_file}")
 
-    # Read and display sample of processed data
-    df = pd.read_excel(latest_file)
+    # Try different Excel engines
+    for engine in ['openpyxl', 'xlrd']:
+        try:
+            df = pd.read_excel(latest_file, engine=engine)
+            break
+        except Exception as e:
+            print(f"Failed to read with {engine}: {str(e)}")
+    else:
+        print("Could not read the Excel file with any available engine")
+        return
 
     # Show more rows with actual content
     print("\nSample rows with non-empty notes:")
@@ -35,5 +43,4 @@ def check_processed_data():
     print(partial_matches[['Item Notes', 'Extracted_License_Plate', 'Extracted_Brand', 'Extracted_Model']].head(5))
 
 if __name__ == "__main__":
-    import os
     check_processed_data()
