@@ -1,0 +1,69 @@
+modules = ["python-3.11"]
+
+[nix]
+channel = "stable-24_05"
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Car Wash Data Processor"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Test Extraction"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Check Results"
+
+[[workflows.workflow]]
+name = "Car Wash Data Processor"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python car_wash_processor.py"
+
+[[workflows.workflow]]
+name = "Test Extraction"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python test_extraction.py"
+
+[[workflows.workflow]]
+name = "Check Results"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python check_results.py"
+
+[deployment]
+run = ["sh", "-c", "python car_wash_processor.py"]
