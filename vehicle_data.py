@@ -5,82 +5,90 @@ VEHICLE_BRANDS = {
         'yaris', 'vios', 'camry', 'corolla', 'altis', 'estima', 'harrier',
         'veloz', 'sienta', 'all new avanza', 'great new avanza', 'all new innova',
         'kijang innova', 'innova reborn', 'fortuner vrz', 'fortuner grx',
-        'grand innova', 'kijang', 'new avanza', 'avanza veloz'  # Added common variations
+        'grand innova', 'kijang', 'new avanza', 'avanza veloz',
+        'vellfire', 'land cruiser', 'prado', 'landcruiser prado',  # Added Toyota models
+        'land cruiser prado', 'prado vx', 'vellfire zg', 'alphard vellfire'
     ],
     'honda': [
         'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hrv', 'hr-v', 'br-v', 'mobilio',
         'city', 'freed', 'stream', 'odyssey', 'crv', 'all new jazz', 'jazz rs',
         'new civic', 'civic turbo', 'all new brv', 'new hrv', 'hrv turbo',
-        'rs turbo', 'new brio', 'brio rs', 'crv prestige'  # Added common variations
+        'rs turbo', 'new brio', 'brio rs', 'crv prestige'
     ],
     'daihatsu': [
         'xenia', 'terios', 'ayla', 'sigra', 'gran max', 'granmax', 'luxio', 'sirion',
         'rocky', 'all new xenia', 'great new xenia', 'great xenia', 'new terios',
         'all new terios', 'ayla x', 'sigra r', 'gran max blind van',
-        'grand xenia', 'xenia r', 'new ayla'  # Added common variations
+        'grand xenia', 'xenia r', 'new ayla'
     ],
     'bmw': [
         '320i', '520i', '530i', 'x1', 'x3', 'x5', 'x7', '318i', '330i',
         'x4', 'x6', '325i', '523i', '528i', '730i', '740i', '320d', '520d',
         'x1 sdrive', 'x3 xdrive', '330i m', '320i sport', '520i luxury',
-        '3-series', 'series3', '5-series', '7-series',  # Common series variations
-        'm3', 'm4', 'm5', 'gran coupe', 'x5m'  # Added M variants
+        '3-series', 'series3', '5-series', '7-series',
+        'm3', 'm4', 'm5', 'gran coupe', 'x5m'
     ],
-    'suzuki': [
-        'ertiga', 'swift', 'ignis', 'baleno', 'sx4', 'apv', 'carry',
-        'xl7', 'jimny', 'all new ertiga', 'ertiga gl', 'new swift', 'swift sport',
-        'new baleno', 'all new carry', 'new carry'
+    'subaru': [  # Added Subaru
+        'impreza', 'wrx', 'sti', 'forester', 'outback', 'xv', 'brz',
+        'levorg', 'legacy', 'crosstrek', 'wrx sti', 'forester xt',
+        'outback premium', 'xv crosstrek'
     ],
-    'mitsubishi': [
-        'xpander', 'pajero', 'outlander', 'mirage', 'triton', 'hvac',
-        'delica', 'eclipse', 'cross', 'all new xpander', 'xpander cross',
-        'pajero sport', 'new pajero', 'outlander phev'
+    'mg': [  # Added MG
+        'zs', 'hs', 'gt', '5', '3', 'zs ev', 'hs phev', 'marvel r',
+        'zst', 'pilot', 'hector', 'gloster', 'astor'
     ],
-    'nissan': [
-        'grand livina', 'livina', 'x-trail', 'xtrail', 'serena', 'terra', 'kicks', 'mirano',
-        'juke', 'teana', 'all new livina', 'new xtrail', 'serena highway star',
-        'all new serena', 'kicks e-power'
-    ],
-    'mercedes': [
-        'a-class', 'c-class', 'e-class', 's-class', 'gla', 'glc', 'gle',
-        'c200', 'c300', 'e200', 'e300', 'cla', 'cls', 'c180', 'c220',
-        'c250', 'e220', 'e250', 'e350', 'a200', 'a180', 'c200 amg', 'c300 amg',
-        'gla200', 'glc300', 'gle400', 'c200k', 'c250 amg'
-    ],
-    'mini': [
-        'cooper', 'cooperone', 'countryman', 'clubman', 'cabrio', 
-        'paceman', 'roadster', 'cooper s', 'john cooper', 'cooper works',
-        'cooper s countryman', 'cooper sd', 'john cooper works'
-    ],
-    'audi': [
-        'a1', 'a3', 'a4', 'a5', 'a6', 'q3', 'q5', 'q7', 'tt',
-        'rs3', 'rs4', 'rs6', 's3', 's4', 's5', 'sq5', 'a4 tfsi',
-        'q5 sportback', 'a3 sportback', 'q3 sportback'
-    ],
-    'renault': [
-        'scenic', 'koleos', 'duster', 'captur', 'megane', 'clio',
-        'kadjar', 'talisman', 'new koleos', 'koleos signature',
-        'captur iconic', 'megane rs'
-    ],
-    'kia': [
+    'kia': [  # Updated Kia
         'rio', 'picanto', 'seltos', 'sportage', 'carnival', 'sorento',
         'cerato', 'optima', 'all new rio', 'new picanto', 'seltos gt',
-        'sportage gt', 'carnival premium'
+        'sportage gt', 'carnival premium', 'stinger', 'forte', 'k5',
+        'telluride', 'soul', 'niro'
     ],
-    'mazda': [
-        '2', '3', '6', 'cx-3', 'cx-5', 'cx-9', 'biante', 'cx-30',
-        'mx-5', 'cx3', 'cx5', 'cx9', 'mazda2', 'mazda3', 'mazda6',
-        'mazda 2 sport', 'mazda 3 sport', 'cx5 gt'
-    ],
-    'hyundai': [
-        'tucson', 'santa fe', 'santafe', 'kona', 'palisade', 'i20', 'i30',
-        'ioniq', 'creta', 'all new tucson', 'new santa fe', 'kona electric',
-        'palisade signature', 'ioniq electric'
-    ],
-    'volkswagen': [
+    'volkswagen': [  # Updated Volkswagen
         'golf', 'polo', 'tiguan', 'touareg', 'passat', 'scirocco',
         'beetle', 'arteon', 'tsi', 'golf gti', 'tiguan allspace',
-        'polo gti', 'golf r'
+        'polo gti', 'golf r', 'id4', 'id3', 'jetta', 'atlas',
+        't-roc', 't-cross', 'caddy'
+    ],
+    'jeep': [  # Added Jeep
+        'wrangler', 'cherokee', 'grand cherokee', 'compass', 'renegade',
+        'gladiator', 'wrangler unlimited', 'rubicon', 'sahara',
+        'grand cherokee l', 'trackhawk'
+    ],
+    'proton': [  # Added Proton
+        'saga', 'persona', 'iriz', 'exora', 'x50', 'x70',
+        'preve', 'suprima', 'gen2', 'waja', 'perdana',
+        'saga flx', 'persona elegance'
+    ],
+    'lexus': [  # Added Lexus
+        'rx', 'nx', 'es', 'ls', 'is', 'gs', 'ux', 'lc', 'rc',
+        'rx350', 'nx300', 'es300h', 'ls500h', 'is300', 'gs350',
+        'ux200', 'lc500', 'rc350', 'lx', 'gx'
+    ],
+    'mitsubishi': [
+        'xpander', 'pajero', 'outlander', 'mirage', 'triton', 'hvac',  # Updated with Pajero
+        'delica', 'eclipse', 'cross', 'all new xpander', 'xpander cross',
+        'pajero sport', 'new pajero', 'outlander phev', 'pajero exceed',
+        'montero', 'montero sport'  # Alternative names for Pajero
+    ],
+    'land rover': [  # Added Land Rover
+        'defender', 'range rover', 'discovery', 'evoque', 'velar',
+        'defender 90', 'defender 110', 'range rover sport',
+        'discovery sport', 'range rover evoque', 'range rover velar'
+    ],
+    'porsche': [  # Added Porsche
+        '911', 'cayenne', 'panamera', 'macan', 'cayman', 'boxster',
+        'taycan', '718', '911 carrera', '911 turbo', 'cayenne coupe',
+        'panamera turbo', 'macan gts', 'cayman gt4'
+    ],
+    'dodge': [  # Added Dodge
+        'challenger', 'charger', 'durango', 'ram', 'journey',
+        'challenger srt', 'charger srt', 'durango srt', 'ram 1500',
+        'challenger hellcat', 'charger hellcat'
+    ],
+    'citroen': [  # Added Citroen
+        'c3', 'c4', 'c5', 'berlingo', 'c3 aircross', 'c5 aircross',
+        'grand c4', 'ds3', 'ds4', 'ds5', 'c4 cactus', 'c5 x',
+        'spacetourer', 'dispatch'
     ]
 }
 
@@ -88,6 +96,38 @@ def normalize_brand_name(brand):
     """Normalize brand names for better matching."""
     brand = brand.lower().strip()
     brand_mapping = {
+        'vw': 'volkswagen',
+        'volks': 'volkswagen',
+        'volkwagen': 'volkswagen',
+        'volkswagon': 'volkswagen',
+        'veedub': 'volkswagen',
+        'landrover': 'land rover',
+        'range': 'land rover',
+        'rangerover': 'land rover',
+        'range-rover': 'land rover',
+        'landrov': 'land rover',
+        'porche': 'porsche',
+        'porsch': 'porsche',
+        'porshe': 'porsche',
+        'lexus/lex': 'lexus',
+        'lex': 'lexus',
+        'sub': 'subaru',
+        'subi': 'subaru',
+        'mgmg': 'mg',
+        'mg motor': 'mg',
+        'morris': 'mg',
+        'kiamotor': 'kia',
+        'kia motors': 'kia',
+        'jeep/jp': 'jeep',
+        'jp': 'jeep',
+        'chrysler': 'jeep',
+        'prot': 'proton',
+        'protn': 'proton',
+        'citr': 'citroen',
+        'citron': 'citroen',
+        'dodg': 'dodge',
+        'ram': 'dodge',
+        'challenger': 'dodge',
         'mercy': 'mercedes',
         'mercedez': 'mercedes',
         'benz': 'mercedes',
@@ -153,8 +193,6 @@ def normalize_brand_name(brand):
         'dhatsu': 'daihatsu',
         'daihatso': 'daihatsu',
         'daihats': 'daihatsu',
-        'all new daihatsu': 'daihatsu',
-        'daihatsu new': 'daihatsu',
         'all new': '',
         'new': '',
         'the': '',
