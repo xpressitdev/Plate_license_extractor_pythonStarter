@@ -142,8 +142,16 @@ class CarWashDataProcessor:
         # Convert to uppercase and strip
         text = text.upper().strip()
 
-        # Handle special character patterns more comprehensively
-        # Handle dots (e.g., B.M.W -> BMW)
+        # First preserve license plate patterns
+        plate_matches = []
+        for pattern in LICENSE_PLATE_PATTERNS:
+            match = re.search(pattern, text)
+            if match:
+                plate_matches.append(match.group(0))
+                text = text.replace(match.group(0), ' PLATE_HOLDER ')
+
+        # Handle dots in brand names (e.g., B.M.W -> BMW, T.O.Y.O.T.A -> TOYOTA)
+        text = re.sub(r'([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])', r'\1\2\3\4\5\6', text)
         text = re.sub(r'([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])', r'\1\2\3\4\5', text)
         text = re.sub(r'([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])', r'\1\2\3', text)
 
@@ -151,28 +159,41 @@ class CarWashDataProcessor:
         text = re.sub(r'BEE[\s-]*EM', 'BMW', text)
         text = re.sub(r'M[\s-]*BENZ', 'MERCEDES', text)
 
-        # Replace various separators with spaces
-        text = re.sub(r'[-/\.,]', ' ', text)
+        # Handle AMG patterns for Mercedes
+        text = re.sub(r'(\d{3})[\s-]*(AMG|A\.M\.G)', r'\1 AMG', text)  # Normalize AMG format
 
-        # Remove special characters but preserve alphanumeric
-        text = re.sub(r'[^A-Z0-9\s]', '', text)
+        # Replace various separators with spaces but preserve model numbers and plates
+        text = re.sub(r'(?<!\d)[-/\.,](?!\d)', ' ', text)  # Don't replace separators between numbers
+
+        # Remove special characters but preserve alphanumeric, spaces, and model numbers
+        text = re.sub(r'[^A-Z0-9\s-]', '', text)
+
+        # Remove common noise words but preserve model names
+        noise_words = ['ALL NEW', 'NEW', 'THE', 'TYPE', 'SERIES', 'ALL', 'STORE', 'DEALER', 
+                      'CAR', 'VS', 'DRAG', 'RACE', 'BEATING', 'ON', 'TRACK', 'MY', 'IS', 
+                      'BETTER', 'THAN']
+
+        for word in noise_words:
+            text = re.sub(r'\b' + word + r'\b', '', text)
 
         # Remove multiple spaces
         text = re.sub(r'\s+', ' ', text)
 
-        # Remove common noise words
-        text = re.sub(r'\b(ALL NEW|NEW|THE|TYPE|SERIES|ALL|STORE|DEALER|CAR|VS|DRAG|RACE|BEATING|ON|TRACK|MY|IS|BETTER|THAN)\b', '', text, flags=re.IGNORECASE)
+        # Restore license plates
+        if plate_matches:
+            for plate in plate_matches:
+                text = text.replace('PLATE_HOLDER', plate, 1)
 
-        # Clean up any remaining whitespace
-        text = text.strip()
-
-        return text if text else None
+        return text.strip() if text else None
 
     def extract_license_plate(self, text):
         """Extract license plate number from text using regex patterns."""
+        if pd.isna(text) or not isinstance(text, str):
+            return "No Input"
+
         text = self.normalize_text(text)
         if not text:
-            return None
+            return "No Input"
 
         logger.debug(f"Searching for license plate in: '{text}'")
 
@@ -188,9 +209,9 @@ class CarWashDataProcessor:
             match = re.search(pattern, text)
             if match:
                 plate = match.group(1)
-                # Clean up the plate number
+                # Clean up the plate number but preserve hyphens between parts
                 plate = re.sub(r'\s+', ' ', plate).strip()
-                plate = re.sub(r'^-|-$', '', plate)
+                plate = re.sub(r'^-|-$', '', plate)  # Remove leading/trailing hyphens only
 
                 # Additional validation to ensure we don't capture brand names
                 plate_parts = plate.split()
@@ -203,27 +224,21 @@ class CarWashDataProcessor:
                     return plate
 
         logger.debug("No valid license plate found")
-        return None
+        return "No Input"
 
     def find_best_brand_match(self, text):
         """Find the best matching brand using fuzzy string matching."""
         if pd.isna(text) or not isinstance(text, str):
             return None, -1
 
-        # Clean the text by removing the license plate part
-        for pattern in LICENSE_PLATE_PATTERNS:
-            text = re.sub(pattern, '', text, flags=re.IGNORECASE)
-
-        text = text.strip()
-        if not text:
-            return None, -1
-
-        logger.debug(f"Processing text for brand matching: '{text}'")
-
-        # Process for dotted/hyphenated brand names first
         text = self.normalize_text(text)
         if not text:
             return None, -1
+
+        # Special handling for AMG models
+        if 'AMG' in text:
+            if any(model in text for model in ['C200', 'C300', 'C250']):
+                return 'mercedes', 100
 
         # Try exact matches first (case insensitive)
         text_lower = text.lower()
@@ -233,35 +248,67 @@ class CarWashDataProcessor:
                 logger.debug(f"Found exact brand match: {matched_brand}")
                 return matched_brand, 100
 
-        # Try fuzzy matching with token set ratio
-        best_match = process.extractOne(
-            text_lower,
-            self.all_brand_variations,
-            scorer=fuzz.token_set_ratio,
-            score_cutoff=85  # Increased threshold
-        )
-        logger.debug(f"Token set ratio match result: {best_match}")
+        # Try fuzzy matching with each word in the text
+        words = text_lower.split()
+        for word in words:
+            if len(word) >= 3:  # Only consider words of 3 or more characters
+                best_match = process.extractOne(
+                    word,
+                    self.all_brand_variations,
+                    scorer=fuzz.token_set_ratio,
+                    score_cutoff=85
+                )
+                if best_match:
+                    matched_brand = self.brand_mapping.get(best_match[0], best_match[0])
+                    logger.debug(f"Found fuzzy brand match: {matched_brand} with score {best_match[1]}")
+                    return matched_brand, best_match[1]
 
-        if best_match:
-            matched_brand = self.brand_mapping.get(best_match[0], best_match[0])
-            logger.debug(f"Found fuzzy brand match: {matched_brand} with score {best_match[1]}")
-            return matched_brand, best_match[1]
+        # Try to find brand by model if no brand found
+        brand, score = self.find_brand_by_model(text)
+        if brand:
+            logger.debug(f"Inferred brand {brand} from model name with score {score}")
+            return brand, score
 
-        # Try partial ratio as last resort
-        partial_match = process.extractOne(
-            text_lower,
-            self.all_brand_variations,
-            scorer=fuzz.partial_ratio,
-            score_cutoff=80  # Increased threshold
-        )
-        logger.debug(f"Partial ratio match result: {partial_match}")
+        return None, -1
 
-        if partial_match:
-            matched_brand = self.brand_mapping.get(partial_match[0], partial_match[0])
-            logger.debug(f"Found partial brand match: {matched_brand} with score {partial_match[1]}")
-            return matched_brand, partial_match[1]
+    def find_brand_by_model(self, text):
+        """Find brand by model name."""
+        if not text:
+            return None, -1
 
-        logger.debug(f"No brand match found for text: {text}")
+        text = text.lower().strip()
+
+        # Special handling for alphanumeric models (e.g., C200, 320i)
+        alpha_num_patterns = [
+            (r'c[- ]?(\d{3})', 'mercedes'),  # C200, C-200, C 200
+            (r'(\d{3})i?[- ]?(m|sport)?', 'bmw'),  # 320i, 320i M, 320 Sport
+            (r'x[- ]?(\d)', 'bmw')  # X5, X-5, X 5
+        ]
+
+        for pattern, brand in alpha_num_patterns:
+            if re.search(pattern, text):
+                return brand, 100
+
+        # Handle unique model indicators
+        unique_model_indicators = {
+            'xenia': 'daihatsu',
+            'avanza': 'toyota',
+            'innova': 'toyota',
+            'jazz': 'honda',
+            'civic': 'honda',
+            'c200': 'mercedes',
+            'c300': 'mercedes',
+            'c250': 'mercedes',
+            '320i': 'bmw',
+            '330i': 'bmw',
+            'x5': 'bmw',
+            'amg': 'mercedes'  # Added AMG as Mercedes indicator
+        }
+
+        for model, brand in unique_model_indicators.items():
+            if model in text:
+                return brand, 100
+
         return None, -1
 
     def find_best_model_match(self, text, brand):
@@ -333,48 +380,32 @@ class CarWashDataProcessor:
     def extract_brand_model(self, text):
         """Extract car brand and model from text using fuzzy matching."""
         if pd.isna(text) or not isinstance(text, str):
-            return None, None
+            return "No Input", "No Input"
 
+        # Check if the text contains only numbers and basic punctuation
+        if re.match(r'^[\d\s.,!@#$%^&*()-_+=]*$', text):
+            return "No Input", "No Input"
+
+        original_text = text.upper().strip()
         text = self.normalize_text(text)
         if not text:
-            return None, None
+            return "No Input", "No Input"
 
-        # Initialize brand to None
-        brand = None
-        brand_score = -1
+        # Try to find brand in the first part
+        brand, brand_score = self.find_best_brand_match(text)
 
-        # For comparative statements (X better than Y),
-        # prioritize the first brand mentioned
-        if ' THAN ' in text:
-            parts = text.split(' THAN ')
-            # Try to find brand in the first part
-            brand, brand_score = self.find_best_brand_match(parts[0])
-            if brand:
-                # Remove everything after "THAN" for model matching
-                text = parts[0]
-
-        # If no brand found in first part or not a comparative statement,
-        # proceed with normal brand detection
-        if not brand:
-            brand, brand_score = self.find_best_brand_match(text)
-            if not brand:
-                # Try splitting by whitespace and check each part
-                parts = text.split()
-                for part in parts:
-                    brand, brand_score = self.find_best_brand_match(part)
-                    if brand:
-                        break
+        # If no brand found, try to find it by model
+        if not brand and ' VS ' not in text and ' THAN ' not in text:
+            brand, brand_score = self.find_brand_by_model(text)
 
         if not brand:
-            return None, None
+            return "No Input", "No Input"
 
-        # For brand comparison cases (e.g., "TOYOTA vs HONDA"),
-        # don't try to extract model
+        # For brand comparison cases, don't try to extract model
         if ' VS ' in text or ' THAN ' in text:
-            return brand, None
+            return brand, "No Input"
 
-        # Remove the matched brand name from text for better model matching
-        # but preserve potential model information
+        # Remove the matched brand name for better model matching
         text_without_brand = text
         for variant in self.all_brand_variations:
             if variant.lower() in text.lower():
@@ -385,10 +416,10 @@ class CarWashDataProcessor:
                     flags=re.IGNORECASE
                 )
 
-        text_without_brand = re.sub(r'\s+', ' ', text_without_brand).strip()
-
         # Then look for model
         model, model_score = self.find_best_model_match(text_without_brand, brand)
+        if not model:
+            model = "No Input"
 
         return brand, model
 
