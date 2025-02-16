@@ -380,162 +380,84 @@ class CarWashDataProcessor:
         text = text.lower().strip()
         logger.debug(f"Finding model match for brand '{brand}' in text: '{text}'")
 
-        if brand.lower() == 'haval':
+        if brand.lower() == 'mercedes':
+            # Handle Mercedes-AMG model extraction
+            amg_patterns = [
+                # AMG models with class designation (C43, E53, etc.)
+                (r'(?:mercedes-)?amg\s+([cesgls])[-\s]*(\d{2,3})(?:\s+(?:4matic[\+]?|coupe|line|e\s*performance))*',
+                 lambda m: f"{m.group(1).lower()}{m.group(2)}"),
+
+                # CLS models with AMG variants
+                (r'(?:mercedes-)?amg\s+cls[-\s]*(\d{2,3})(?:\s+(?:4matic[\+]?|line|e\s*performance))*',
+                 lambda m: f"cls{m.group(1)}"),
+
+                # Standard class models with AMG suffix
+                (r'([cesgls])[-\s]*(\d{2,3})\s+(?:amg|s)(?:\s+(?:4matic[\+]?|line|e\s*performance))*',
+                 lambda m: f"{m.group(1).lower()}{m.group(2)}")
+            ]
+
+            for pattern, formatter in amg_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match).lower()
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+        elif brand.lower() == 'bmw':
+            # BMW model extraction patterns
+            bmw_patterns = [
+                # M Performance models (M340i, M440i)
+                (r'\bm?(\d{3})i\b(?!\s+gran\s*coupe)(?:\s+(?:x?drive|m\s*(?:sport|performance)))?',
+                 lambda m: f"{m.group(1)}i"),
+
+                # Gran Coupe series designation
+                (r'\b(?:m)?(\d)(?:40|50)i?\s+gran\s*coupe',
+                 lambda m: f"{m.group(1)}-series"),
+
+                # M models (M3, M4, etc.)
+                (r'\bm(\d)\b(?:\s+(?:competition|cs|xdrive))?',
+                 lambda m: f"m{m.group(1)}"),
+
+                # X models (X3, X5, etc.)
+                (r'\bx(\d)\b(?:\s+(?:x?drive|m?\s*(?:sport|performance)))?',
+                 lambda m: f"x{m.group(1)}")
+            ]
+
+            for pattern, formatter in bmw_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match).lower()
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+        elif brand.lower() == 'haval':
             # Handle Haval H-series with variants
-            h_series_match = re.search(r'h(\d)(?:\s+(?:gt|lux|ultra|premium|hybrid))?(?:\s+(?:ultra|lux))?', text, re.IGNORECASE)
-            if h_series_match:
-                base_model = f"h{h_series_match.group(1)}"
-                # Get the full matched text including variants
-                full_match = h_series_match.group(0).lower()
-                logger.debug(f"Haval H-series match found - base: {base_model}, full: {full_match}")
-
-                # Try exact matches first
-                for model in sorted(models, key=len, reverse=True):
-                    model_lower = model.lower()
-                    if text.find(model_lower) != -1:
-                        logger.debug(f"Found exact Haval model match: {model}")
-                        return model_lower, 100
-
-                # Try extracting the complete variant string
-                variant_match = re.search(rf'{base_model}\s+((?:gt|lux|ultra|premium|hybrid)\s+(?:ultra|lux|premium)|\b(?:gt|lux|ultra|premium|hybrid)\b)', text, re.IGNORECASE)
-                if variant_match:
-                    variant = variant_match.group(1).lower()
-                    # Try different variant combinations
-                    variant_combinations = [
-                        f"{base_model} {variant}",
-                        f"{base_model} {' '.join(reversed(variant.split()))}"  # Try reversed word order
-                    ]
-
-                    for combo in variant_combinations:
-                        if combo in [m.lower() for m in models]:
-                            logger.debug(f"Found valid Haval variant combination: {combo}")
-                            return combo, 100
-
-                # If no variant match, return base model if it exists
-                if base_model in [m.lower() for m in models]:
-                    logger.debug(f"Returning Haval base model: {base_model}")
-                    return base_model, 100
-                return None, -1
-
-            # Handle Jolion variants with more flexible matching
-            jolion_match = re.search(
-                r'(?:(?:bh[-\s]*3[-\s]*)?jolion|jolion(?:\s+bh[-\s]*3)?)'
-                r'(?:\s+(?:ultra|lux|s|premium))?',
-                text,
+            h_series_pattern = re.compile(
+                r'h(\d)(?:\s+(?:gt|lux|ultra|premium|hybrid))?(?:\s+(?:ultra|lux))?',
                 re.IGNORECASE
             )
-            if jolion_match:
-                full_match = jolion_match.group(0).lower()
-                logger.debug(f"Jolion match found: {full_match}")
-
-                # Try exact matches first
+            match = h_series_pattern.search(text)
+            if match:
                 for model in sorted(models, key=len, reverse=True):
                     model_lower = model.lower()
-                    if model_lower in text.lower():
-                        logger.debug(f"Found complete Jolion model match: {model_lower}")
+                    if model_lower.startswith(f"h{match.group(1)}") and model_lower in text:
                         return model_lower, 100
 
-                # Remove BH3 prefix for better variant matching
-                clean_text = re.sub(r'bh[-\s]*3[-\s]*', '', text, flags=re.IGNORECASE)
-                logger.debug(f"Text after BH3 removal: {clean_text}")
-
-                # Extract variant if present
-                variant_match = re.search(r'jolion\s+(ultra|lux|s|premium)\b', clean_text, re.IGNORECASE)
-                if variant_match:
-                    complete_model = f"jolion {variant_match.group(1).lower()}"
-                    if complete_model in [m.lower() for m in models]:
-                        logger.debug(f"Found Jolion variant: {complete_model}")
-                        return complete_model, 100
-
-                # Return base Jolion model if no variant matched
+            # Handle Jolion variants
+            jolion_pattern = re.compile(
+                r'(?:(?:bh[-\s]*3[-\s]*)?jolion|jolion(?:\s+bh[-\s]*3)?)'
+                r'(?:\s+(?:ultra|lux|s|premium))?',
+                re.IGNORECASE
+            )
+            match = jolion_pattern.search(text)
+            if match:
+                for model in sorted(models, key=len, reverse=True):
+                    model_lower = model.lower()
+                    if 'jolion' in model_lower and model_lower in text:
+                        return model_lower, 100
+                # Return base Jolion if no specific variant matched
                 if 'jolion' in [m.lower() for m in models]:
-                    logger.debug("Returning base Jolion model after cleaning")
                     return 'jolion', 100
-                return None, -1
-
-        if brand.lower() == 'bmw':
-            # Handle M Performance models (M340i, M440i) first
-            m_performance_match = re.search(r'\bm?(\d{3})i\b(?:\s+(?:x?drive|gran\s+coupe))?', text, re.IGNORECASE)
-            if m_performance_match:
-                model_text = m_performance_match.group(1) + 'i'
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Handle M-series specifically with word boundaries
-            m_series_match = re.search(r'\bm(\d)\b(?:\s+(?:competition|cs|xdrive))?', text, re.IGNORECASE)
-            if m_series_match:
-                model_text = f"m{m_series_match.group(1)}"
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Handle Gran Coupe variants with more flexible patterns
-            gran_coupe_match = re.search(r'(?:(?:m?(\d)(?:40|50|60|80)?i?\s+)?(?:x?drive\s+)?gran\s+coupe)|(?:(\d)(?:er)?\s*[-]?\s*series\s+gran\s+coupe)', text, re.IGNORECASE)
-            if gran_coupe_match:
-                series_num = gran_coupe_match.group(1) or gran_coupe_match.group(2)
-                if series_num:
-                    model = f"{series_num}-series"
-                    if model in [m.lower() for m in models]:
-                        return model, 100
-                    # Try alternate models for this series
-                    for m in models:
-                        if m.lower().startswith(f"{series_num}-"):
-                            return m.lower(), 100
-                return None, -1
-
-            # Enhanced BMW series detection with Competition variants
-            series_match = re.search(r'\b(\d{3})[i]?\b(?:\s*(?:x?drive|[m]\s*(?:sport|performance|competition))?)', text)
-            if series_match:
-                model_text = series_match.group(1) + ('i' if 'i' in text else '')
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Improved X-series pattern with M variants
-            x_series_match = re.search(r'x(\d)(?:[-.]\d)?[mi]?\s*(?:x?drive|m?\s*(?:sport|performance|competition))?', text)
-            if x_series_match:
-                model_text = f"x{x_series_match.group(1)}"
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Enhanced series designation pattern with Gran Coupe and numerical variants
-            series_name_match = re.search(r'(\d)[-\s]?(?:series|gran\s+coupe)(?:\s+\d{3}[i]?)?', text)
-            if series_name_match:
-                model = f"{series_name_match.group(1)}-series"
-                if model in [m.lower() for m in models]:
-                    return model, 100
-                return None, -1
-
-        if brand.lower() == 'mercedes':
-            # Handle alphanumeric class models first (C200, E300, etc.)
-            class_model_match = re.search(r'(?:(?:amg\s+)?([ces])[-\s]*(\d{2,3})|(?:[ces])[-\s]*(\d{2,3})\s+(?:amg))(?:\s+(?:4matic[\+]?|avantgarde|line))?', text, re.IGNORECASE)
-            if class_model_match:
-                prefix = class_model_match.group(1) or class_model_match.group(0)[0]
-                number = class_model_match.group(2) or class_model_match.group(3)
-                model_text = f"{prefix.lower()}{number}"
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Handle CLS class specifically with AMG variants
-            cls_match = re.search(r'cls[-\s]*(\d{2,3})(?:\s+(?:amg|4matic[\+]?|line))?', text, re.IGNORECASE)
-            if cls_match:
-                model_text = f"cls{cls_match.group(1)}"
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
-
-            # Enhanced AMG pattern with flexible ordering and additional variants
-            amg_match = re.search(r'(?:amg[-\s]+([ces]|cls|gt)[-\s]*(\d{2,3})[s]?|([ces]|cls|gt)[-\s]*(\d{2,3})[s]?\s+amg)(?:\s+(?:4matic[\+]?|line|e\s*performance))?', text, re.IGNORECASE)
-            if amg_match:
-                prefix = (amg_match.group(1) or amg_match.group(3)).lower()
-                number = amg_match.group(2) or amg_match.group(4)
-                model_text = f"{prefix}{number}"
-                if model_text in [m.lower() for m in models]:
-                    return model_text, 100
-                return None, -1
 
         # Try exact matches first with word boundaries
         for model in sorted(models, key=len, reverse=True):
@@ -543,7 +465,7 @@ class CarWashDataProcessor:
             if re.search(model_pattern, text):
                 return model.lower(), 100
 
-        # Use token set ratio for fuzzy matching
+        # Use token set ratio for fuzzy matching as last resort
         best_match = process.extractOne(
             text,
             [m.lower() for m in models],

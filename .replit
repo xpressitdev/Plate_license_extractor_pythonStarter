@@ -144,7 +144,7 @@ task = "packager.installForAll"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python test_challenging_brands.py && python car_wash_processor.py"
+args = "python test_challenging_brands.py"
 
 [[workflows.workflow]]
 name = "Test Model Detection"
