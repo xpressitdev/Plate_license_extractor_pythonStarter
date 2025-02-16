@@ -61,7 +61,7 @@ task = "packager.installForAll"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python test_challenging_brands.py"
+args = "python test_car_wash.py"
 
 [[workflows.workflow]]
 name = "Check Results"
