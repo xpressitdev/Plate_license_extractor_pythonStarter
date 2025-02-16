@@ -455,10 +455,14 @@ class CarWashDataProcessor:
 
             # Process each row
             for idx, row in self.df.iterrows():
-                if idx % 100 == 0:  # Update progress more frequently
+                if idx % 10 == 0:  # Update progress more frequently (every 10 rows)
                     logger.info(f"Processing row {idx}/{total_rows} ({idx/total_rows*100:.1f}%)")
                     if progress_callback:
-                        progress_callback(idx, total_rows)
+                        try:
+                            progress_callback(idx, total_rows)
+                            logger.info(f"Progress callback called: {idx}/{total_rows}")
+                        except Exception as e:
+                            logger.error(f"Error in progress callback: {str(e)}")
 
                 notes = row.get('Item Notes', '')
 
@@ -476,7 +480,11 @@ class CarWashDataProcessor:
 
             # Final progress update
             if progress_callback:
-                progress_callback(total_rows, total_rows)
+                try:
+                    progress_callback(total_rows, total_rows)
+                    logger.info("Final progress callback called: 100%")
+                except Exception as e:
+                    logger.error(f"Error in final progress callback: {str(e)}")
 
             logger.info("Successfully processed notes and extracted vehicle information")
             return True

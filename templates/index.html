@@ -70,12 +70,15 @@
     const errorMessage = document.getElementById('errorMessage')
 
     function updateProgress(progress) {
+        console.log('Updating progress:', progress)
         progressBar.style.width = `${progress}%`
         progressBar.setAttribute('aria-valuenow', progress)
         progressBar.textContent = `${progress}%`
+        progressText.textContent = `Processing your file... ${progress}% complete`
     }
 
     function showError(message) {
+        console.error('Error:', message)
         progressContainer.classList.add('d-none')
         errorMessage.textContent = message
         errorMessage.classList.remove('d-none')
@@ -83,25 +86,36 @@
     }
 
     function pollProgress(taskId) {
+        console.log('Polling progress for task:', taskId)
         fetch(`/progress/${taskId}`)
             .then(response => response.json())
             .then(data => {
+                console.log('Progress data:', data)
                 if (data.status === 'error') {
                     showError(data.message || 'An error occurred during processing')
                 } else if (data.status === 'completed') {
+                    // Show 100% before starting download
+                    updateProgress(100)
                     // Start file download
                     window.location.href = `/download/${taskId}`
                     // Show success message
-                    progressContainer.classList.add('d-none')
-                    successMessage.classList.remove('d-none')
-                    submitBtn.disabled = false
-                    uploadForm.reset()
+                    setTimeout(() => {
+                        progressContainer.classList.add('d-none')
+                        successMessage.classList.remove('d-none')
+                        submitBtn.disabled = false
+                        uploadForm.reset()
+                    }, 1000)
                 } else if (data.status === 'processing') {
                     updateProgress(data.progress)
-                    setTimeout(() => pollProgress(taskId), 1000)
+                    // Poll more frequently (every 500ms) while processing
+                    setTimeout(() => pollProgress(taskId), 500)
+                } else {
+                    // Continue polling if status is 'starting' or unknown
+                    setTimeout(() => pollProgress(taskId), 500)
                 }
             })
             .catch(error => {
+                console.error('Progress check error:', error)
                 showError('Error checking progress: ' + error.message)
             })
     }
@@ -132,6 +146,7 @@
         })
         .then(response => response.json())
         .then(data => {
+            console.log('Upload response:', data)
             if (data.task_id) {
                 pollProgress(data.task_id)
             } else {
@@ -139,6 +154,7 @@
             }
         })
         .catch(error => {
+            console.error('Upload error:', error)
             showError('Error uploading file: ' + error.message)
         })
 

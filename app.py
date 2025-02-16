@@ -80,13 +80,17 @@ def logout():
 def process_file_async(input_path, output_path, task_id):
     """Process the file asynchronously and update progress."""
     try:
+        logger.info(f"Starting async processing for task {task_id}")
         processor = CarWashDataProcessor()
+
         if not processor.read_excel(input_path):
+            logger.error(f"Failed to read Excel file for task {task_id}")
             processing_progress[task_id] = {'status': 'error', 'message': 'Error reading Excel file'}
             return
 
         def progress_callback(current, total):
             percentage = int((current / total) * 100)
+            logger.info(f"Progress update for task {task_id}: {percentage}%")
             processing_progress[task_id] = {
                 'status': 'processing',
                 'progress': percentage,
@@ -95,17 +99,20 @@ def process_file_async(input_path, output_path, task_id):
             }
 
         if not processor.process_notes(progress_callback):
+            logger.error(f"Failed to process notes for task {task_id}")
             processing_progress[task_id] = {'status': 'error', 'message': 'Error processing notes'}
             return
 
         if not processor.save_processed_data(output_path):
+            logger.error(f"Failed to save processed data for task {task_id}")
             processing_progress[task_id] = {'status': 'error', 'message': 'Error saving processed data'}
             return
 
+        logger.info(f"Processing completed for task {task_id}")
         processing_progress[task_id] = {'status': 'completed', 'progress': 100}
 
     except Exception as e:
-        logger.error(f"Error in async processing: {str(e)}")
+        logger.error(f"Error in async processing for task {task_id}: {str(e)}")
         processing_progress[task_id] = {'status': 'error', 'message': str(e)}
 
 @app.route('/progress/<task_id>')
@@ -113,6 +120,7 @@ def process_file_async(input_path, output_path, task_id):
 def get_progress(task_id):
     """Get the current progress of file processing."""
     progress = processing_progress.get(task_id, {'status': 'not_found'})
+    logger.info(f"Progress request for task {task_id}: {progress}")
     return jsonify(progress)
 
 @app.route('/upload', methods=['POST'])
