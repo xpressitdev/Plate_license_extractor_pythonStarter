@@ -229,26 +229,28 @@ class CarWashDataProcessor:
     def find_best_brand_match(self, text):
         """Find the best matching brand using fuzzy string matching."""
         if pd.isna(text) or not isinstance(text, str):
-            return "", -1  # Changed from None to empty string
+            return "", -1
 
         text = self.normalize_text(text)
         if not text:
-            return "", -1  # Changed from None to empty string
+            return "", -1
 
-        # Debug logging
         logger.info(f"Finding brand match for text: {text}")
-
-        # First try direct brand lookup in text
         text_lower = text.lower()
         words = text_lower.split()
         logger.info(f"Checking words: {words}")
 
-        # Check each word directly against brand mapping
+        # Priority 1: Direct brand name matches
         for word in words:
             if word in self.brand_mapping:
                 matched_brand = self.brand_mapping[word]
                 logger.info(f"Found direct brand match: {matched_brand} from word: {word}")
                 return matched_brand, 100
+
+        # Priority 2: Special pattern for BMW only if no direct brand match found
+        if re.search(r'B[. -]*M[. -]*W|BEE[- ]*EM', text, re.IGNORECASE):
+            logger.info("Found BMW through special pattern")
+            return "bmw", 100
 
         # Try to find brand by model (some texts only mention the model)
         brand, score = self.find_brand_by_model(text)
@@ -411,17 +413,20 @@ class CarWashDataProcessor:
         original_text = text.strip()
         logger.info(f"Processing text: {original_text}")
 
-        # Normalize text for processing
         text = self.normalize_text(text)
         if not text:
             return "", ""
 
         logger.info(f"Normalized text: {text}")
+        
+        # Try direct brand match first
+        brand, brand_score = self.find_best_brand_match(text)
+        logger.info(f"Initial brand detection: {brand} with score {brand_score}")
 
-        # Handle special cases for BMW
-        if re.search(r'B[. -]*M[. -]*W|BEE[- ]*EM', text, re.IGNORECASE):
-            logger.info("Found BMW through special pattern")
-            return "bmw", ""
+        # Only try model-based inference if no brand found
+        if not brand:
+            brand, brand_score = self.find_brand_by_model(text)
+            logger.info(f"Brand from model detection: {brand} with score {brand_score}")
 
         # Try to find brand in the text
         brand, brand_score = self.find_best_brand_match(text)
