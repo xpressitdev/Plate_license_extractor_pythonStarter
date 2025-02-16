@@ -379,16 +379,16 @@ class CarWashDataProcessor:
     def extract_brand_model(self, text):
         """Extract car brand and model from text using fuzzy matching."""
         if pd.isna(text) or not isinstance(text, str):
-            return "No Input", "No Input"
+            return "", ""
 
         # Check if the text contains only numbers and basic punctuation
         if re.match(r'^[\d\s.,!@#$%^&*()-_+=]*$', text):
-            return "No Input", "No Input"
+            return "", ""
 
         original_text = text.upper().strip()
         text = self.normalize_text(text)
         if not text:
-            return "No Input", "No Input"
+            return "", ""
 
         # Try to find brand in the first part
         brand, brand_score = self.find_best_brand_match(text)
@@ -398,11 +398,11 @@ class CarWashDataProcessor:
             brand, brand_score = self.find_brand_by_model(text)
 
         if not brand:
-            return "No Input", "No Input"
+            return "", ""
 
         # For brand comparison cases, don't try to extract model
         if ' VS ' in text or ' THAN ' in text:
-            return brand, "No Input"
+            return brand, ""
 
         # Remove the matched brand name for better model matching
         text_without_brand = text
@@ -417,10 +417,8 @@ class CarWashDataProcessor:
 
         # Then look for model
         model, model_score = self.find_best_model_match(text_without_brand, brand)
-        if not model:
-            model = "No Input"
 
-        return brand, model
+        return brand, model if model else ""
 
     def process_notes(self, progress_callback=None):
         """Process the Item Notes column to extract vehicle information."""
@@ -434,17 +432,17 @@ class CarWashDataProcessor:
                 logger.info(f"Available columns: {', '.join(self.df.columns)}")
                 return False
 
-            # Create new columns for extracted data
-            self.df['Extracted_License_Plate'] = "No Input"  # Initialize with default value
-            self.df['Extracted_Brand'] = "No Input"         # Initialize with default value
-            self.df['Extracted_Model'] = "No Input"         # Initialize with default value
+            # Create new columns for extracted data with empty strings as default
+            self.df['Extracted_License_Plate'] = ""
+            self.df['Extracted_Brand'] = ""
+            self.df['Extracted_Model'] = ""
 
             total_rows = len(self.df)
             logger.info(f"Processing {total_rows} rows...")
 
             # Process each row
             for idx, row in self.df.iterrows():
-                if idx % 10 == 0:  # Update progress more frequently (every 10 rows)
+                if idx % 10 == 0:  # Update progress more frequently
                     logger.info(f"Processing row {idx}/{total_rows} ({idx/total_rows*100:.1f}%)")
                     if progress_callback:
                         try:
@@ -457,7 +455,7 @@ class CarWashDataProcessor:
 
                 # Extract information
                 if pd.isna(notes) or not isinstance(notes, str):
-                    continue  # Keep default "No Input" values
+                    continue  # Keep default empty string values
 
                 license_plate = self.extract_license_plate(notes)
                 brand, model = self.extract_brand_model(notes)
