@@ -33,11 +33,6 @@ class CarWashDataProcessor:
             self.all_brand_variations.add(brand)
             self.brand_mapping[brand] = brand
 
-        # Get the brand mapping dictionary directly from vehicle_data
-        noise_words = {'all new', 'new', 'the', 'type', 'series', 'all', 'car', 
-                      'store', 'dealer', 'my', 'vs', 'better', 'than', 'on', 
-                      'track', 'drag', 'race', '*', '!', '.', '-'}
-
         # Add brand aliases from the mapping dictionary
         mapping_dict = {
             'mercy': 'mercedes',
@@ -94,6 +89,9 @@ class CarWashDataProcessor:
         }
 
         # Filter out noise words and add valid brand mappings
+        noise_words = {'all new', 'new', 'the', 'type', 'series', 'all', 'car',
+                      'store', 'dealer', 'my', 'vs', 'better', 'than', 'on',
+                      'track', 'drag', 'race', '*', '!', '.', '-'}
         for alias, brand in mapping_dict.items():
             if alias not in noise_words:
                 self.all_brand_variations.add(alias)
@@ -159,16 +157,23 @@ class CarWashDataProcessor:
         for model in model_numbers:
             text = text.replace(model, model.replace('-', 'HYPHEN'))
 
-        # Replace various separators with spaces but preserve model numbers
-        text = re.sub(r'(?<!\d)[-/\.,](?!\d)', ' ', text)
+        # Split text into words and clean each word separately
+        words = text.split()
+        cleaned_words = []
+        for word in words:
+            # Remove digits only if they're at the end of brand names
+            if any(brand.upper() in word for brand in VEHICLE_BRANDS.keys()):
+                word = re.sub(r'(?<=[A-Z])\d+$', '', word)
+            cleaned_words.append(word)
+        text = ' '.join(cleaned_words)
 
         # Remove special characters but preserve alphanumeric and spaces
         text = re.sub(r'[^A-Z0-9\s-]', '', text)
 
         # Remove common noise words
-        noise_words = ['ALL NEW', 'NEW', 'THE', 'TYPE', 'SERIES', 'ALL', 'STORE', 'DEALER', 
-                      'CAR', 'VS', 'DRAG', 'RACE', 'BEATING', 'ON', 'TRACK', 'MY', 'IS', 
-                      'BETTER', 'THAN']
+        noise_words = ['ALL NEW', 'NEW', 'THE', 'TYPE', 'SERIES', 'ALL', 'STORE', 'DEALER',
+                      'CAR', 'VS', 'DRAG', 'RACE', 'BEATING', 'ON', 'TRACK', 'MY', 'IS',
+                      'BETTER', 'THAN', 'CUSTOMER', 'ID', 'PLATE']
 
         for word in noise_words:
             text = re.sub(r'\b' + word + r'\b', '', text)
@@ -231,62 +236,74 @@ class CarWashDataProcessor:
         if pd.isna(text) or not isinstance(text, str):
             return "", -1
 
-        text = self.normalize_text(text)
-        if not text:
-            return "", -1
+        # Convert to lowercase for consistent matching
+        text = text.lower()
 
-        logger.info(f"Finding brand match for text: {text}")
-        text_lower = text.lower()
-        words = text_lower.split()
-        logger.info(f"Checking words: {words}")
+        # First, split into words and clean each word
+        words = []
+        for word in text.split():
+            # Remove trailing punctuation
+            word = re.sub(r'[,.!?:;]$', '', word)
+            # Remove trailing numbers only if they appear after letters
+            word = re.sub(r'(?<=[a-z])\d+$', '', word)
+            if word.strip():
+                words.append(word.strip())
 
-        # Priority 1: Direct brand name matches
+        logger.info(f"Cleaned words for matching: {words}")
+
+        # Priority 1: Check for BMW special pattern
+        if re.search(r'\b(?:b[. -]*m[. -]*w|bee[- ]*em)\b', text):
+            logger.info("Found BMW through special pattern")
+            return "bmw", 100
+
+        # Priority 2: Direct brand name matches with word boundaries
         for word in words:
+            # Try exact match first
             if word in self.brand_mapping:
                 matched_brand = self.brand_mapping[word]
                 logger.info(f"Found direct brand match: {matched_brand} from word: {word}")
                 return matched_brand, 100
 
-        # Priority 2: Special pattern for BMW only if no direct brand match found
-        if re.search(r'B[. -]*M[. -]*W|BEE[- ]*EM', text, re.IGNORECASE):
-            logger.info("Found BMW through special pattern")
-            return "bmw", 100
+            # Try removing numeric suffixes for matching
+            word_no_num = re.sub(r'\d+$', '', word)
+            if word_no_num in self.brand_mapping:
+                matched_brand = self.brand_mapping[word_no_num]
+                logger.info(f"Found direct brand match after removing numbers: {matched_brand} from word: {word}")
+                return matched_brand, 100
 
-        # Try to find brand by model (some texts only mention the model)
-        brand, score = self.find_brand_by_model(text)
-        if brand:
-            logger.info(f"Found brand through model: {brand} with score: {score}")
-            return brand, score
-
-        # Try partial matches in brand variations
+        # Priority 3: Check for partial matches with word boundaries
         for brand in sorted(self.all_brand_variations, key=len, reverse=True):
-            if brand.lower() in text_lower:
+            brand_pattern = r'\b' + re.escape(brand.lower()) + r'\b'
+            if re.search(brand_pattern, text):
                 matched_brand = self.brand_mapping.get(brand, brand)
                 logger.info(f"Found partial brand match: {matched_brand}")
                 return matched_brand, 100
 
-        # If no exact match found, try fuzzy matching with each word
+        # Priority 4: Fuzzy matching as last resort
         highest_score = -1
         best_match = None
 
         for word in words:
             if len(word) >= 2:  # Consider words of 2 or more characters
-                match = process.extractOne(
-                    word,
-                    self.all_brand_variations,
-                    scorer=fuzz.token_set_ratio,
-                    score_cutoff=self.brand_threshold
-                )
-                if match and match[1] > highest_score:
-                    highest_score = match[1]
-                    best_match = match[0]
-                    logger.info(f"Found fuzzy match: {match[0]} with score: {match[1]} for word: {word}")
+                # Remove trailing numbers for fuzzy matching
+                word_no_num = re.sub(r'\d+$', '', word)
+                if len(word_no_num) >= 2:
+                    match = process.extractOne(
+                        word_no_num,
+                        self.all_brand_variations,
+                        scorer=fuzz.token_set_ratio,
+                        score_cutoff=self.brand_threshold
+                    )
+                    if match and match[1] > highest_score:
+                        highest_score = match[1]
+                        best_match = match[0]
+                        logger.info(f"Found fuzzy match: {match[0]} with score: {match[1]} for word: {word}")
 
         if best_match:
             return self.brand_mapping.get(best_match, best_match), highest_score
 
         logger.info("No brand match found")
-        return "", -1  # Changed from None to empty string
+        return "", -1
 
     def find_brand_by_model(self, text):
         """Find brand by model name."""
@@ -295,11 +312,15 @@ class CarWashDataProcessor:
 
         text = text.lower().strip()
 
+        # First, remove license plate patterns to avoid false matches
+        for pattern in LICENSE_PLATE_PATTERNS:
+            text = re.sub(pattern, '', text)
+
         # Special handling for alphanumeric models (e.g., C200, 320i)
         alpha_num_patterns = [
-            (r'c[- ]?(\d{3})', 'mercedes'),  # C200, C-200, C 200
-            (r'(\d{3})i?[- ]?(m|sport)?', 'bmw'),  # 320i, 320i M, 320 Sport
-            (r'x[- ]?(\d)', 'bmw')  # X5, X-5, X 5
+            (r'(?<![a-z0-9])c[- ]?(\d{3})(?![0-9])', 'mercedes'),  # C200, C-200, C 200
+            (r'(?<![a-z0-9])(\d{3})i?[- ]?(m|sport)?(?![0-9])', 'bmw'),  # 320i, 320i M, 320 Sport
+            (r'(?<![a-z0-9])x[- ]?(\d)(?![0-9])', 'bmw')  # X5, X-5, X 5
         ]
 
         for pattern, brand in alpha_num_patterns:
@@ -331,9 +352,17 @@ class CarWashDataProcessor:
             'amg': 'mercedes'
         }
 
-        # Check each word in the text for model indicators
+        # Check each word in the text for model indicators after removing noise
         words = text.split()
+        clean_words = []
         for word in words:
+            # Remove common suffixes and prefixes
+            word = re.sub(r'^(the|new|all|type|series|model)\s*', '', word)
+            word = re.sub(r'\s*(car|type|model)$', '', word)
+            if word:
+                clean_words.append(word)
+
+        for word in clean_words:
             if word in unique_model_indicators:
                 return unique_model_indicators[word], 100
 
@@ -413,26 +442,22 @@ class CarWashDataProcessor:
         original_text = text.strip()
         logger.info(f"Processing text: {original_text}")
 
-        text = self.normalize_text(text)
-        if not text:
-            return "", ""
+        # First normalize text without removing brand information
+        text = text.upper()
+
+        # Remove common prefixes/labels while preserving the actual content
+        text = re.sub(r'^(CUSTOMER:|CAR:|ID:|PLATE:)\s*', '', text)
+        text = re.sub(r'[*!@#$%^&+=]', ' ', text)
+        text = re.sub(r'\s+', ' ', text).strip()
 
         logger.info(f"Normalized text: {text}")
-        
-        # Try direct brand match first
+
+        # Step 1: Try direct brand matching first
+        # This ensures we catch obvious brands before any other processing
         brand, brand_score = self.find_best_brand_match(text)
-        logger.info(f"Initial brand detection: {brand} with score {brand_score}")
+        logger.info(f"Brand from direct match: {brand} with score {brand_score}")
 
-        # Only try model-based inference if no brand found
-        if not brand:
-            brand, brand_score = self.find_brand_by_model(text)
-            logger.info(f"Brand from model detection: {brand} with score {brand_score}")
-
-        # Try to find brand in the text
-        brand, brand_score = self.find_best_brand_match(text)
-        logger.info(f"Initial brand detection: {brand} with score {brand_score}")
-
-        # If no brand found, try to find it by model
+        # Step 2: If no brand found by direct match, try model-based inference
         if not brand:
             brand, brand_score = self.find_brand_by_model(text)
             logger.info(f"Brand from model detection: {brand} with score {brand_score}")
@@ -444,10 +469,13 @@ class CarWashDataProcessor:
         if ' VS ' in text or ' THAN ' in text:
             return brand, ""
 
-        # Remove the matched brand name for better model matching
+        # Remove the brand name and license plates for better model matching
         text_without_brand = text
+        for pattern in LICENSE_PLATE_PATTERNS:
+            text_without_brand = re.sub(pattern, '', text_without_brand)
+
         for variant in self.all_brand_variations:
-            if variant.lower() in text.lower():
+            if variant.lower() in text_without_brand.lower():
                 text_without_brand = re.sub(
                     r'\b' + re.escape(variant) + r'\b',
                     '',
