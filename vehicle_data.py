@@ -188,25 +188,17 @@ def get_brand_models(brand):
 
 # Common patterns for license plate numbers
 LICENSE_PLATE_PATTERNS = [
-    # Format: One letter followed by 1-4 digits (B123)
-    r'(?:^|\s)([BK]\d{1,4})(?:\s|$)',
+    # Basic formats without case sensitivity
+    r'(?i)(?:^|\s)([BK][A-Z]{0,2}\d{1,4})(?:\s|$)',  # Matches B123, BC8, BAC4455
 
-    # Format: Two letters followed by 1-4 digits (BC8, KA9999)
-    r'(?:^|\s)([BK][A-Z]\d{1,4})(?:\s|$)',
+    # Handle spaces and hyphens between parts
+    r'(?i)(?:^|\s)([BK][-\s]*[A-Z]{0,2}[-\s]*\d{1,4})(?:\s|$)',
 
-    # Format: Three letters followed by 1-4 digits (KPC123)
-    r'(?:^|\s)([BK][A-Z]{2}\d{1,4})(?:\s|$)',
+    # Match at end of string
+    r'(?i)(?:^|\s)([BK][A-Z]{0,2}\d{1,4})$',
 
-    # Format: Same patterns but with optional spaces/hyphens between letters and numbers
-    r'(?:^|\s)([BK]\s*\d{1,4})(?:\s|$)',
-    r'(?:^|\s)([BK][A-Z]\s*\d{1,4})(?:\s|$)',
-    r'(?:^|\s)([BK][A-Z]{2}\s*\d{1,4})(?:\s|$)',
-
-    # Format: Same patterns but at the end of string
-    r'(?:^|\s)([BK]\d{1,4})$',
-    r'(?:^|\s)([BK][A-Z]\d{1,4})$',
-    r'(?:^|\s)([BK][A-Z]{2}\d{1,4})$',
-
-    # Format: With hyphens
-    r'(?:^|\s)([BK][-\s]*[A-Z]{0,2}[-\s]*\d{1,4})(?:\s|$)'
+    # More specific patterns for common formats
+    r'(?i)(?:^|\s)([BK]\d{1,4})(?:\s|$)',            # B123
+    r'(?i)(?:^|\s)([BK][A-Z]\d{1,4})(?:\s|$)',       # BC8, KA9999
+    r'(?i)(?:^|\s)([BK][A-Z]{2}\d{1,4})(?:\s|$)',    # BAH4480, KPC123
 ]

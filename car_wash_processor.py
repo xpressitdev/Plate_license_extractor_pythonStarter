@@ -188,15 +188,11 @@ class CarWashDataProcessor:
 
     def extract_license_plate(self, text):
         """Extract license plate number from text using regex patterns."""
-        if pd.isna(text) or not isinstance(text, str):
-            return "No Input"
-
-        # Only return "No Input" if the text is empty or just whitespace
-        text = text.strip()
-        if not text:
-            return "No Input"
+        if pd.isna(text) or not isinstance(text, str) or not text.strip():
+            return ""
 
         logger.debug(f"Searching for license plate in: '{text}'")
+        text = text.upper()  # Convert all text to uppercase for consistency
 
         # Try each pattern and keep track of all matches
         matches = []
@@ -207,30 +203,27 @@ class CarWashDataProcessor:
                 # Clean up the plate number (remove spaces and hyphens)
                 plate = re.sub(r'[\s-]+', '', plate).strip()
 
-                # Basic validation - should start with B or K and contain numbers
-                if re.match(r'^[BK]', plate) and re.search(r'\d', plate):
+                # Basic validation - should start with B or K
+                if re.match(r'^[BK]', plate):
                     matches.append(plate)
 
         if matches:
             # Sort matches by length and take the most likely one
-            # This helps with cases where we might match both "BC" and "BC8"
-            matches.sort(key=len)
-            best_match = matches[-1]  # Take the longest match
+            matches.sort(key=len, reverse=True)
 
-            # Additional validation only if we have multiple matches
+            # Additional validation for multiple matches
             if len(matches) > 1:
                 # Prefer matches that follow the standard format
                 for match in matches:
                     if re.match(r'^[BK][A-Z]{0,2}\d{1,4}$', match):
-                        best_match = match
-                        break
+                        logger.debug(f"Found valid license plate: {match}")
+                        return match
 
-            logger.debug(f"Found valid license plate: {best_match}")
-            return best_match
+            # If no standard format found, return the longest match
+            logger.debug(f"Found valid license plate: {matches[0]}")
+            return matches[0]
 
-        # Only return "No Input" if we really couldn't find anything
-        logger.debug("No valid license plate found")
-        return "No Input"
+        return ""  # Return empty string instead of "No Input"
 
     def find_best_brand_match(self, text):
         """Find the best matching brand using fuzzy string matching."""
