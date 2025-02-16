@@ -433,7 +433,7 @@ class CarWashDataProcessor:
 
         return brand, model
 
-    def process_notes(self):
+    def process_notes(self, progress_callback=None):
         """Process the Item Notes column to extract vehicle information."""
         if self.df is None:
             logger.error("No data loaded. Please read Excel file first.")
@@ -455,8 +455,10 @@ class CarWashDataProcessor:
 
             # Process each row
             for idx, row in self.df.iterrows():
-                if idx % 1000 == 0:
+                if idx % 100 == 0:  # Update progress more frequently
                     logger.info(f"Processing row {idx}/{total_rows} ({idx/total_rows*100:.1f}%)")
+                    if progress_callback:
+                        progress_callback(idx, total_rows)
 
                 notes = row.get('Item Notes', '')
 
@@ -471,6 +473,10 @@ class CarWashDataProcessor:
                 self.df.at[idx, 'Extracted_License_Plate'] = license_plate
                 self.df.at[idx, 'Extracted_Brand'] = brand
                 self.df.at[idx, 'Extracted_Model'] = model
+
+            # Final progress update
+            if progress_callback:
+                progress_callback(total_rows, total_rows)
 
             logger.info("Successfully processed notes and extracted vehicle information")
             return True

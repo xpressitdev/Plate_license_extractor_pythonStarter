@@ -1,10 +1,11 @@
-from flask import Flask, render_template, request, send_file, flash, redirect, url_for
+from flask import Flask, render_template, request, send_file, flash, redirect, url_for, jsonify
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from car_wash_processor import CarWashDataProcessor
 import os
 from datetime import datetime
 import logging
+import threading
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -14,6 +15,9 @@ app = Flask(__name__)
 app.config['SECRET_KEY'] = os.urandom(24)
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+
+# Global variable to track processing progress
+processing_progress = {}
 
 # Ensure upload folder exists with proper permissions
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -73,6 +77,44 @@ def logout():
     logout_user()
     return redirect(url_for('login'))
 
+def process_file_async(input_path, output_path, task_id):
+    """Process the file asynchronously and update progress."""
+    try:
+        processor = CarWashDataProcessor()
+        if not processor.read_excel(input_path):
+            processing_progress[task_id] = {'status': 'error', 'message': 'Error reading Excel file'}
+            return
+
+        def progress_callback(current, total):
+            percentage = int((current / total) * 100)
+            processing_progress[task_id] = {
+                'status': 'processing',
+                'progress': percentage,
+                'current': current,
+                'total': total
+            }
+
+        if not processor.process_notes(progress_callback):
+            processing_progress[task_id] = {'status': 'error', 'message': 'Error processing notes'}
+            return
+
+        if not processor.save_processed_data(output_path):
+            processing_progress[task_id] = {'status': 'error', 'message': 'Error saving processed data'}
+            return
+
+        processing_progress[task_id] = {'status': 'completed', 'progress': 100}
+
+    except Exception as e:
+        logger.error(f"Error in async processing: {str(e)}")
+        processing_progress[task_id] = {'status': 'error', 'message': str(e)}
+
+@app.route('/progress/<task_id>')
+@login_required
+def get_progress(task_id):
+    """Get the current progress of file processing."""
+    progress = processing_progress.get(task_id, {'status': 'not_found'})
+    return jsonify(progress)
+
 @app.route('/upload', methods=['POST'])
 @login_required
 def upload_file():
@@ -100,38 +142,47 @@ def upload_file():
         return redirect(url_for('index'))
 
     try:
+        # Generate task ID and paths
+        task_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+        input_path = os.path.join(app.config['UPLOAD_FOLDER'], f'input_{task_id}.xlsx')
+        output_path = os.path.join(app.config['UPLOAD_FOLDER'], f'processed_{task_id}.xlsx')
+
         # Save uploaded file
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        input_path = os.path.join(app.config['UPLOAD_FOLDER'], f'input_{timestamp}.xlsx')
         logger.info(f"Saving uploaded file to: {input_path}")
         file.save(input_path)
 
-        # Process the file
-        processor = CarWashDataProcessor()
-        if not processor.read_excel(input_path):
-            logger.error("Error reading Excel file")
-            flash('Error reading the Excel file. Please ensure it is a valid Excel file.')
+        # Initialize progress tracking
+        processing_progress[task_id] = {'status': 'starting', 'progress': 0}
+
+        # Start processing in background thread
+        thread = threading.Thread(
+            target=process_file_async,
+            args=(input_path, output_path, task_id)
+        )
+        thread.start()
+
+        # Return task ID for progress tracking
+        return jsonify({'task_id': task_id, 'status': 'processing'})
+
+    except Exception as e:
+        logger.error(f"Error processing file: {str(e)}")
+        flash('Error processing file: Please try again')
+        return redirect(url_for('index'))
+
+@app.route('/download/<task_id>')
+@login_required
+def download_file(task_id):
+    """Download the processed file."""
+    try:
+        output_path = os.path.join(app.config['UPLOAD_FOLDER'], f'processed_{task_id}.xlsx')
+        if not os.path.exists(output_path):
+            flash('File not found')
             return redirect(url_for('index'))
 
-        if not processor.process_notes():
-            logger.error("Error processing notes")
-            flash('Error processing the data. Please check the file format.')
-            return redirect(url_for('index'))
-
-        # Save processed file
-        output_path = os.path.join(app.config['UPLOAD_FOLDER'], f'processed_{timestamp}.xlsx')
-        logger.info(f"Saving processed file to: {output_path}")
-        if not processor.save_processed_data(output_path):
-            logger.error("Error saving processed data")
-            flash('Error saving the processed data')
-            return redirect(url_for('index'))
-
-        # Send the processed file
-        logger.info("Sending processed file back to user")
         response = send_file(
             output_path,
             as_attachment=True,
-            download_name=f'processed_car_wash_data_{timestamp}.xlsx',
+            download_name=f'processed_car_wash_data_{task_id}.xlsx',
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
 
@@ -142,8 +193,8 @@ def upload_file():
         return response
 
     except Exception as e:
-        logger.error(f"Error processing file: {str(e)}")
-        flash('Error processing file: Please try again')
+        logger.error(f"Error downloading file: {str(e)}")
+        flash('Error downloading file')
         return redirect(url_for('index'))
 
 if __name__ == '__main__':
