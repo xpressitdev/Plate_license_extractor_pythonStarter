@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">Upload Excel File</h4>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="file" class="form-label">Select Excel File (.xlsx)</label>
+                        <input type="file" class="form-control" id="file" name="file" accept=".xlsx" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Process File</button>
+                </form>
+            </div>
+            <div class="card-footer">
+                <small class="text-muted">
+                    The processor will extract vehicle brands, models, and license plates from the notes.
+                    The processed file will be downloaded automatically.
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

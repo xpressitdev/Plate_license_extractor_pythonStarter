@@ -205,13 +205,16 @@ class CarWashDataProcessor:
             # Clean up any remaining whitespace
             text = re.sub(r'\s+', ' ', text).strip()
 
+        # Try each pattern and keep track of all matches
+        matches = []
         for pattern in LICENSE_PLATE_PATTERNS:
             match = re.search(pattern, text)
             if match:
                 plate = match.group(1)
-                # Clean up the plate number but preserve hyphens between parts
+                # Clean up the plate number
                 plate = re.sub(r'\s+', ' ', plate).strip()
-                plate = re.sub(r'^-|-$', '', plate)  # Remove leading/trailing hyphens only
+                # Remove leading/trailing hyphens
+                plate = re.sub(r'^-|-$', '', plate)
 
                 # Additional validation to ensure we don't capture brand names
                 plate_parts = plate.split()
@@ -220,8 +223,15 @@ class CarWashDataProcessor:
 
                 # Verify it starts with B or K
                 if re.match(r'^[BK]', plate):
-                    logger.debug(f"Found valid license plate: {plate}")
-                    return plate
+                    matches.append(plate)
+
+        if matches:
+            # If we found multiple matches, take the first one
+            plate = matches[0]
+            # Format the plate number consistently
+            plate = re.sub(r'[-\s]+', ' ', plate)
+            logger.debug(f"Found valid license plate: {plate}")
+            return plate.strip()
 
         logger.debug("No valid license plate found")
         return "No Input"
@@ -436,9 +446,9 @@ class CarWashDataProcessor:
                 return False
 
             # Create new columns for extracted data
-            self.df['Extracted_License_Plate'] = None
-            self.df['Extracted_Brand'] = None
-            self.df['Extracted_Model'] = None
+            self.df['Extracted_License_Plate'] = "No Input"  # Initialize with default value
+            self.df['Extracted_Brand'] = "No Input"         # Initialize with default value
+            self.df['Extracted_Model'] = "No Input"         # Initialize with default value
 
             total_rows = len(self.df)
             logger.info(f"Processing {total_rows} rows...")
@@ -451,6 +461,9 @@ class CarWashDataProcessor:
                 notes = row.get('Item Notes', '')
 
                 # Extract information
+                if pd.isna(notes) or not isinstance(notes, str):
+                    continue  # Keep default "No Input" values
+
                 license_plate = self.extract_license_plate(notes)
                 brand, model = self.extract_brand_model(notes)
 
@@ -489,7 +502,7 @@ def main():
     processor = CarWashDataProcessor()
 
     try:
-        input_file = "attached_assets/Master Data Cuci Xpress Sales (4).xlsx"
+        input_file = "sample_car_wash_data.xlsx"  # Changed to use our sample file
         logger.info(f"Attempting to read file: {input_file}")
 
         if not processor.read_excel(input_file):

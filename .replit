@@ -23,6 +23,18 @@ args = "Test Extraction"
 task = "workflow.run"
 args = "Check Results"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Create Sample Data"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Car Wash Processor"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Web App"
+
 [[workflows.workflow]]
 name = "Car Wash Data Processor"
 author = "agent"
@@ -49,7 +61,7 @@ task = "packager.installForAll"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python test_extraction.py"
+args = "python test_challenging_brands.py"
 
 [[workflows.workflow]]
 name = "Check Results"
@@ -65,5 +77,52 @@ task = "packager.installForAll"
 task = "shell.exec"
 args = "python check_results.py"
 
+[[workflows.workflow]]
+name = "Create Sample Data"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python create_sample_data.py"
+
+[[workflows.workflow]]
+name = "Car Wash Processor"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python car_wash_processor.py"
+
+[[workflows.workflow]]
+name = "Web App"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python app.py"
+waitForPort = 3000
+
 [deployment]
 run = ["sh", "-c", "python car_wash_processor.py"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80
