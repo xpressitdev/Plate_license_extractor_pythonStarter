@@ -183,6 +183,14 @@ class CarWashDataProcessor:
 
         logger.debug(f"Searching for license plate in: '{text}'")
 
+        # First try to identify and remove any car brands from the text
+        brand, _ = self.find_best_brand_match(text)
+        if brand:
+            # Remove the brand name and its variations from the text
+            text = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            # Clean up any remaining whitespace
+            text = re.sub(r'\s+', ' ', text).strip()
+
         for pattern in LICENSE_PLATE_PATTERNS:
             match = re.search(pattern, text)
             if match:
@@ -190,6 +198,11 @@ class CarWashDataProcessor:
                 # Clean up the plate number
                 plate = re.sub(r'\s+', ' ', plate).strip()
                 plate = re.sub(r'^-|-$', '', plate)
+
+                # Additional validation to ensure we don't capture brand names
+                plate_parts = plate.split()
+                if any(part.lower() in self.all_brand_variations for part in plate_parts):
+                    continue
 
                 # Verify it starts with B or K
                 if re.match(r'^[BK]', plate):
@@ -332,6 +345,14 @@ class CarWashDataProcessor:
 
         # First try to find brand
         brand, brand_score = self.find_best_brand_match(text)
+        if not brand:
+            # Try splitting by whitespace and check each part
+            parts = text.split()
+            for part in parts:
+                brand, brand_score = self.find_best_brand_match(part)
+                if brand:
+                    break
+
         if not brand:
             return None, None
 
