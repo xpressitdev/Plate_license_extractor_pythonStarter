@@ -378,6 +378,70 @@ class CarWashDataProcessor:
             return None, -1
 
         text = text.lower().strip()
+        logger.debug(f"Finding model match for brand '{brand}' in text: '{text}'")
+
+        if brand.lower() == 'haval':
+            # Handle Haval H-series with variants
+            h_series_match = re.search(r'h(\d)(?:\s+(?:gt|lux|ultra|premium|hybrid))?(?:\s+(?:ultra|lux))?', text, re.IGNORECASE)
+            if h_series_match:
+                base_model = f"h{h_series_match.group(1)}"
+                # Get the full matched text including variants
+                full_match = h_series_match.group(0).lower()
+                logger.debug(f"Haval H-series match found - base: {base_model}, full: {full_match}")
+
+                # Try exact matches first
+                for model in sorted(models, key=len, reverse=True):
+                    model_lower = model.lower()
+                    if text.find(model_lower) != -1:
+                        logger.debug(f"Found exact Haval model match: {model}")
+                        return model_lower, 100
+
+                # Try extracting the complete variant string
+                variant_match = re.search(rf'{base_model}\s+((?:gt|lux|ultra|premium|hybrid)\s+(?:ultra|lux|premium)|\b(?:gt|lux|ultra|premium|hybrid)\b)', text, re.IGNORECASE)
+                if variant_match:
+                    variant = variant_match.group(1).lower()
+                    # Try different variant combinations
+                    variant_combinations = [
+                        f"{base_model} {variant}",
+                        f"{base_model} {' '.join(reversed(variant.split()))}"  # Try reversed word order
+                    ]
+
+                    for combo in variant_combinations:
+                        if combo in [m.lower() for m in models]:
+                            logger.debug(f"Found valid Haval variant combination: {combo}")
+                            return combo, 100
+
+                # If no variant match, return base model if it exists
+                if base_model in [m.lower() for m in models]:
+                    logger.debug(f"Returning Haval base model: {base_model}")
+                    return base_model, 100
+                return None, -1
+
+            # Handle Jolion variants with more flexible matching
+            jolion_match = re.search(r'jolion(?:\s+(?:ultra|lux|s))?', text, re.IGNORECASE)
+            if jolion_match:
+                full_match = jolion_match.group(0).lower()
+                logger.debug(f"Jolion match found: {full_match}")
+
+                # Try exact matches first
+                for model in sorted(models, key=len, reverse=True):
+                    model_lower = model.lower()
+                    if text.find(model_lower) != -1:
+                        logger.debug(f"Found complete Jolion model match: {model}")
+                        return model_lower, 100
+
+                # Try extracting variant
+                variant_match = re.search(r'jolion\s+(ultra|lux|s)\b', text, re.IGNORECASE)
+                if variant_match:
+                    complete_model = f"jolion {variant_match.group(1).lower()}"
+                    if complete_model in [m.lower() for m in models]:
+                        return complete_model, 100
+
+                # Default to base Jolion if no specific variant matched
+                if 'jolion' in [m.lower() for m in models]:
+                    logger.debug("Returning base Jolion model")
+                    return 'jolion', 100
+                return None, -1
 
         if brand.lower() == 'bmw':
             # Handle M Performance models (M340i, M440i) first

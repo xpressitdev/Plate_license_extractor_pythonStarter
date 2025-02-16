@@ -106,10 +106,15 @@ VEHICLE_BRANDS = {
         'kelisa', 'kancil', 'kenari', 'rusa', 'kembara', 'nautica',
         'new myvi', 'myvi gt', 'axia style', 'bezza premium'
     ],
-    'audi': [  # Added Audi
+    'audi': [  # Previous Audi models remain unchanged
         'a1', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'q2', 'q3',
         'q5', 'q7', 'q8', 'tt', 'r8', 'rs3', 'rs4', 'rs5', 'rs6',
         's3', 's4', 's5', 's6', 'e-tron', 'sq5', 'sq7'
+    ],
+    'haval': [  # Added Haval
+        'h6', 'h2', 'h4', 'h7', 'h8', 'h9', 'jolion', 'big dog',
+        'h6 gt', 'h6 hybrid', 'h6 ultra', 'h6 gt ultra', 'h6 lux',
+        'jolion ultra', 'jolion lux', 'jolion s', 'h6 premium'
     ]
 }
 
@@ -239,7 +244,14 @@ def normalize_brand_name(brand):
         '*': '',
         '!': '',
         '.': '',
-        '-': ' '
+        '-': ' ',
+        'havl': 'haval',
+        'hval': 'haval',
+        'haval/hvl': 'haval',
+        'hvl': 'haval',
+        'great wall': 'haval',
+        'greatwall': 'haval',
+        'h6': 'haval'
     }
     return brand_mapping.get(brand, brand)
 

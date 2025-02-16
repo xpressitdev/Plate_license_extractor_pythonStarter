@@ -43,6 +43,10 @@ args = "Test Brand Detection"
 task = "workflow.run"
 args = "Test Model Detection"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Test Haval Models"
+
 [[workflows.workflow]]
 name = "Car Wash Data Processor"
 author = "agent"
@@ -144,6 +148,20 @@ args = "python test_challenging_brands.py && python car_wash_processor.py"
 
 [[workflows.workflow]]
 name = "Test Model Detection"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python test_challenging_brands.py"
+
+[[workflows.workflow]]
+name = "Test Haval Models"
 author = "agent"
 
 [workflows.workflow.metadata]

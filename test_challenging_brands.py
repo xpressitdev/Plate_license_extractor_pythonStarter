@@ -139,7 +139,6 @@ def test_mixed_content():
         print(f"Extracted Plate: {plate}")
         print("-" * 50)
 
-
 def test_comprehensive_brand_cases():
     processor = CarWashDataProcessor()
 
@@ -207,7 +206,15 @@ def test_model_detection():
         # Complex cases
         ("Customer's MERCEDES-BENZ C200 2023 B1111BBB", "mercedes", "c200"),
         ("My BMW 320i M Sport BAK2222CCC", "bmw", "320i"),
-        ("All New Toyota Innova B3333DDD", "toyota", "innova")
+        ("All New Toyota Innova B3333DDD", "toyota", "innova"),
+
+        # Add Haval test cases
+        ("Haval H6 GT Ultra BAP4455", "haval", "h6 gt ultra"),
+        ("HAVAL H6 LUX B1234ABC", "haval", "h6 lux"),
+        ("HVL H6 Premium BAK5678", "haval", "h6 premium"),
+        ("Great Wall H6 Hybrid B9012XYZ", "haval", "h6 hybrid"),
+        ("HAVAL JOLION Ultra B3456DEF", "haval", "jolion ultra"),
+        ("Haval H2 B7890GHI", "haval", "h2"),
     ]
 
     print("\nTesting model detection cases...\n")
@@ -307,6 +314,36 @@ def test_model_edge_cases():
         print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
         print("-" * 50)
 
+def test_haval_models():
+    processor = CarWashDataProcessor()
+
+    test_cases = [
+        # Base H6 variants
+        ("Haval H6 GT Ultra BAP4455", "haval", "h6 gt ultra"),
+        ("HAVAL H6 LUX B1234ABC", "haval", "h6 lux"),
+        ("HVL H6 Premium BAK5678", "haval", "h6 premium"),
+        ("Great Wall H6 Hybrid B9012XYZ", "haval", "h6 hybrid"),
+
+        # Jolion variants
+        ("HAVAL JOLION Ultra B3456DEF", "haval", "jolion ultra"),
+        ("Haval Jolion Lux B7890GHI", "haval", "jolion lux"),
+        ("HVL Jolion S BAB1234", "haval", "jolion s"),
+
+        # Other H-series models
+        ("Haval H2 B4567ABC", "haval", "h2"),
+        ("HAVAL H7 BCD8901", "haval", "h7"),
+        ("Great Wall H9 DEF2345", "haval", "h9")
+    ]
+
+    print("\nTesting Haval model detection specifically...\n")
+    for test_input, expected_brand, expected_model in test_cases:
+        brand, model = processor.extract_brand_model(test_input)
+        print(f"Input: {test_input}")
+        print(f"Expected Brand: {expected_brand}, Got: {brand}")
+        print(f"Expected Model: {expected_model}, Got: {model}")
+        print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
+        print("-" * 50)
+
 if __name__ == "__main__":
     test_challenging_brand_cases()
     test_model_based_brand_inference()
@@ -314,4 +351,5 @@ if __name__ == "__main__":
     test_mixed_content()
     test_comprehensive_brand_cases()
     test_model_detection()
-    test_model_edge_cases()  # Add the new edge case tests
+    test_model_edge_cases()
+    test_haval_models()
