@@ -191,19 +191,12 @@ class CarWashDataProcessor:
         if pd.isna(text) or not isinstance(text, str):
             return "No Input"
 
-        text = self.normalize_text(text)
+        # Only return "No Input" if the text is empty or just whitespace
+        text = text.strip()
         if not text:
             return "No Input"
 
         logger.debug(f"Searching for license plate in: '{text}'")
-
-        # First try to identify and remove any car brands from the text
-        brand, _ = self.find_best_brand_match(text)
-        if brand:
-            # Remove the brand name and its variations from the text
-            text = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
-            # Clean up any remaining whitespace
-            text = re.sub(r'\s+', ' ', text).strip()
 
         # Try each pattern and keep track of all matches
         matches = []
@@ -214,16 +207,28 @@ class CarWashDataProcessor:
                 # Clean up the plate number (remove spaces and hyphens)
                 plate = re.sub(r'[\s-]+', '', plate).strip()
 
-                # Basic validation - must start with B or K and contain at least one number
-                if re.match(r'^[BK][A-Z]{0,2}\d+$', plate):
+                # Basic validation - should start with B or K and contain numbers
+                if re.match(r'^[BK]', plate) and re.search(r'\d', plate):
                     matches.append(plate)
 
         if matches:
-            # Sort matches by length and take the longest one (more likely to be complete)
-            matches.sort(key=len, reverse=True)
-            logger.debug(f"Found valid license plate: {matches[0]}")
-            return matches[0]
+            # Sort matches by length and take the most likely one
+            # This helps with cases where we might match both "BC" and "BC8"
+            matches.sort(key=len)
+            best_match = matches[-1]  # Take the longest match
 
+            # Additional validation only if we have multiple matches
+            if len(matches) > 1:
+                # Prefer matches that follow the standard format
+                for match in matches:
+                    if re.match(r'^[BK][A-Z]{0,2}\d{1,4}$', match):
+                        best_match = match
+                        break
+
+            logger.debug(f"Found valid license plate: {best_match}")
+            return best_match
+
+        # Only return "No Input" if we really couldn't find anything
         logger.debug("No valid license plate found")
         return "No Input"
 
