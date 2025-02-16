@@ -8,10 +8,13 @@
                 <h4 class="mb-0">Upload Excel File</h4>
             </div>
             <div class="card-body">
-                <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+                <form action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
                     <div class="mb-3">
                         <label for="file" class="form-label">Select Excel File (.xlsx)</label>
                         <input type="file" class="form-control" id="file" name="file" accept=".xlsx" required>
+                        <div class="invalid-feedback">
+                            Please select an Excel file (.xlsx)
+                        </div>
                     </div>
                     <button type="submit" class="btn btn-primary">Process File</button>
                 </form>
@@ -19,10 +22,28 @@
             <div class="card-footer">
                 <small class="text-muted">
                     The processor will extract vehicle brands, models, and license plates from the notes.
-                    The processed file will be downloaded automatically.
+                    The processed file will be downloaded automatically. Maximum file size: 16MB
                 </small>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+// Form validation
+(function () {
+    'use strict'
+    var forms = document.querySelectorAll('.needs-validation')
+    Array.prototype.slice.call(forms)
+        .forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!form.checkValidity()) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                }
+                form.classList.add('was-validated')
+            }, false)
+        })
+})()
+</script>
 {% endblock %}
