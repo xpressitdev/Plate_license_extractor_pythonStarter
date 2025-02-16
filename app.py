@@ -77,6 +77,8 @@ def logout():
 @login_required
 def upload_file():
     logger.info("File upload request received")
+    logger.info(f"Request files: {list(request.files.keys())}")
+    logger.info(f"Request content type: {request.content_type}")
 
     if 'file' not in request.files:
         logger.error("No file part in request")
@@ -84,6 +86,9 @@ def upload_file():
         return redirect(url_for('index'))
 
     file = request.files['file']
+    logger.info(f"Received file: {file.filename}")
+    logger.info(f"File content type: {file.content_type}")
+
     if file.filename == '':
         logger.error("No selected file")
         flash('No selected file')
@@ -122,6 +127,7 @@ def upload_file():
             return redirect(url_for('index'))
 
         # Send the processed file
+        logger.info("Sending processed file back to user")
         return send_file(
             output_path,
             as_attachment=True,
