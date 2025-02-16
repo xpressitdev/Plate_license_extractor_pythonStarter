@@ -4,17 +4,27 @@ VEHICLE_BRANDS = {
         'avanza', 'innova', 'fortuner', 'rush', 'alphard', 'calya', 'agya',
         'yaris', 'vios', 'camry', 'corolla', 'altis', 'estima', 'harrier',
         'veloz', 'sienta', 'all new avanza', 'great new avanza', 'all new innova',
-        'kijang innova', 'innova reborn', 'fortuner vrz', 'fortuner grx'
+        'kijang innova', 'innova reborn', 'fortuner vrz', 'fortuner grx',
+        'grand innova', 'kijang', 'new avanza', 'avanza veloz'  # Added common variations
     ],
     'honda': [
-        'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hrv', 'br-v', 'mobilio',
+        'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hrv', 'hr-v', 'br-v', 'mobilio',
         'city', 'freed', 'stream', 'odyssey', 'crv', 'all new jazz', 'jazz rs',
-        'new civic', 'civic turbo', 'all new brv', 'new hrv', 'hrv turbo'
+        'new civic', 'civic turbo', 'all new brv', 'new hrv', 'hrv turbo',
+        'rs turbo', 'new brio', 'brio rs', 'crv prestige'  # Added common variations
     ],
     'daihatsu': [
         'xenia', 'terios', 'ayla', 'sigra', 'gran max', 'granmax', 'luxio', 'sirion',
         'rocky', 'all new xenia', 'great new xenia', 'great xenia', 'new terios',
-        'all new terios', 'ayla x', 'sigra r', 'gran max blind van'
+        'all new terios', 'ayla x', 'sigra r', 'gran max blind van',
+        'grand xenia', 'xenia r', 'new ayla'  # Added common variations
+    ],
+    'bmw': [
+        '320i', '520i', '530i', 'x1', 'x3', 'x5', 'x7', '318i', '330i',
+        'x4', 'x6', '325i', '523i', '528i', '730i', '740i', '320d', '520d',
+        'x1 sdrive', 'x3 xdrive', '330i m', '320i sport', '520i luxury',
+        '3-series', 'series3', '5-series', '7-series',  # Common series variations
+        'm3', 'm4', 'm5', 'gran coupe', 'x5m'  # Added M variants
     ],
     'suzuki': [
         'ertiga', 'swift', 'ignis', 'baleno', 'sx4', 'apv', 'carry',
@@ -36,11 +46,6 @@ VEHICLE_BRANDS = {
         'c200', 'c300', 'e200', 'e300', 'cla', 'cls', 'c180', 'c220',
         'c250', 'e220', 'e250', 'e350', 'a200', 'a180', 'c200 amg', 'c300 amg',
         'gla200', 'glc300', 'gle400', 'c200k', 'c250 amg'
-    ],
-    'bmw': [
-        '320i', '520i', '530i', 'x1', 'x3', 'x5', 'x7', '318i', '330i',
-        'x4', 'x6', '325i', '523i', '528i', '730i', '740i', '320d', '520d',
-        'x1 sdrive', 'x3 xdrive', '330i m', '320i sport', '520i luxury'
     ],
     'mini': [
         'cooper', 'cooperone', 'countryman', 'clubman', 'cabrio', 
@@ -78,15 +83,6 @@ VEHICLE_BRANDS = {
         'polo gti', 'golf r'
     ]
 }
-
-# Common patterns for license plate numbers
-LICENSE_PLATE_PATTERNS = [
-    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{0,3})(?:\s|$)',  # Format: BAK 1234 or B 1234 ABC
-    r'(?:^|\s)([BK][A-Z]{1,2}\d{1,4}[A-Z]{0,3})(?:\s|$)',        # Format: BAK1234 or B1234ABC
-    r'(?:^|\s)([BK][A-Z]{1,2}[-\s]\d{1,4}(?:[-\s][A-Z]{0,3})?)(?:\s|$)', # Format: B-1234 or BAK-1234
-    r'(?:^|\s)([BK][A-Z]{0,2}\s*\d{1,4})(?:\s|$)',  # Format: B 1234 or KG 5678
-    r'(?:^|\s)([BK]\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)'  # Format: B 1234 ABC with optional spaces
-]
 
 def normalize_brand_name(brand):
     """Normalize brand names for better matching."""
@@ -156,9 +152,89 @@ def normalize_brand_name(brand):
         'mits': 'mitsubishi',
         'mitsu': 'mitsubishi',
         'all new mitsubishi': 'mitsubishi',
-        'mitsubishi new': 'mitsubishi'
+        'mitsubishi new': 'mitsubishi',
+        'kia/kia': 'kia',
+        'porsche': 'porsche',
+        'pors': 'porsche',
+        'porche': 'porsche',
+        'peugeot': 'peugeot',
+        'peug': 'peugeot',
+        'jeep': 'jeep',
+        'chevrolet': 'chevrolet',
+        'chevy': 'chevrolet',
+        'chev': 'chevrolet',
+        'landrover': 'land rover',
+        'land-rover': 'land rover',
+        'range rover': 'land rover',
+        'range-rover': 'land rover',
+        'toyotta': 'toyota',
+        'toyoda': 'toyota',
+        'toyta': 'toyota',
+        'toyot': 'toyota',
+        'tyta': 'toyota',
+        'toyt': 'toyota',
+        'hondda': 'honda',
+        'hondan': 'honda',
+        'hoda': 'honda',
+        'hnda': 'honda',
+        'dhat': 'daihatsu',
+        'dahatsu': 'daihatsu',
+        'daihatzu': 'daihatsu',
+        'daihatshu': 'daihatsu',
+        'dhts': 'daihatsu',
+        'daihat': 'daihatsu',
+        'daihatzu': 'daihatsu',
+        'daihatz': 'daihatsu',
+        'dhatsu': 'daihatsu',
+        'daihatso': 'daihatsu',
+        'daihats': 'daihatsu',
+        'merci': 'mercedes',
+        'mercys': 'mercedes',
+        'mercy-benz': 'mercedes',
+        'mercedez': 'mercedes',
+        'benz': 'mercedes',
+        'mercedes-benz': 'mercedes',
+        'mercy benz': 'mercedes',
+        'merc': 'mercedes',
+        'mercedes amg': 'mercedes',
+        'mercedess': 'mercedes',
+        'merceds': 'mercedes',
+        'merz': 'mercedes',
+        'mercedz': 'mercedes',
+        'merced': 'mercedes',
+        'mercedez benz': 'mercedes',
+        'mitz': 'mitsubishi',
+        'mitsu': 'mitsubishi',
+        'mitsubisi': 'mitsubishi',
+        'mitsubishhi': 'mitsubishi',
+        'mitsubushi': 'mitsubishi',
+        'mitsibishi': 'mitsubishi',
+        'mistubishi': 'mitsubishi',
+        'mitsubis': 'mitsubishi',
+        'mitsubitshi': 'mitsubishi',
+        'bmv': 'bmw',
+        'bee-em': 'bmw',
+        'beemer': 'bmw',
+        'bimmer': 'bmw',
+        'bmwe': 'bmw',
+        'bmvv': 'bmw',
+        'all new': '',
+        'new': '',
+        'the': '',
+        'type': '',
+        'series': '',
+        'all': ''
     }
     return brand_mapping.get(brand, brand)
+
+# Common patterns for license plate numbers
+LICENSE_PLATE_PATTERNS = [
+    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{0,3})(?:\s|$)',  # Format: BAK 1234 or B 1234 ABC
+    r'(?:^|\s)([BK][A-Z]{1,2}\d{1,4}[A-Z]{0,3})(?:\s|$)',        # Format: BAK1234 or B1234ABC
+    r'(?:^|\s)([BK][A-Z]{1,2}[-\s]\d{1,4}(?:[-\s][A-Z]{0,3})?)(?:\s|$)', # Format: B-1234 or BAK-1234
+    r'(?:^|\s)([BK][A-Z]{0,2}\s*\d{1,4})(?:\s|$)',  # Format: B 1234 or KG 5678
+    r'(?:^|\s)([BK]\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)'  # Format: B 1234 ABC with optional spaces
+]
 
 def get_brand_models(brand):
     """Get list of models for a given brand."""
