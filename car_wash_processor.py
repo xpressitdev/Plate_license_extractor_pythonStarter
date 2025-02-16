@@ -19,7 +19,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 class CarWashDataProcessor:
-    def __init__(self, brand_threshold=80, model_threshold=70):  # Lowered thresholds for better matching
+    def __init__(self, brand_threshold=85, model_threshold=75):  # Lowered model threshold
         self.df = None
         self.brand_threshold = brand_threshold
         self.model_threshold = model_threshold
@@ -33,8 +33,13 @@ class CarWashDataProcessor:
             self.all_brand_variations.add(brand)
             self.brand_mapping[brand] = brand
 
-        # Add brand aliases from normalize_brand_name mapping
-        for alias, brand in {
+        # Get the brand mapping dictionary directly from vehicle_data
+        noise_words = {'all new', 'new', 'the', 'type', 'series', 'all', 'car', 
+                      'store', 'dealer', 'my', 'vs', 'better', 'than', 'on', 
+                      'track', 'drag', 'race', '*', '!', '.', '-'}
+
+        # Add brand aliases from the mapping dictionary
+        mapping_dict = {
             'mercy': 'mercedes',
             'mercedez': 'mercedes',
             'benz': 'mercedes',
@@ -45,78 +50,54 @@ class CarWashDataProcessor:
             'mercy benz': 'mercedes',
             'merc': 'mercedes',
             'mercedes amg': 'mercedes',
+            'marcedes': 'mercedes',
+            'mersedes': 'mercedes',
+            'mbenz': 'mercedes',
+            'mercedez-benz': 'mercedes',
+            'marcedes-bens': 'mercedes',
+            'm-benz': 'mercedes',
+            'mercedesbenz': 'mercedes',
             'toyota/tyt': 'toyota',
             'toyota/toy': 'toyota',
             'tyt': 'toyota',
             'toy': 'toyota',
-            'all new toyota': 'toyota',
-            'toyota new': 'toyota',
+            'toyyta': 'toyota',
+            'toyta': 'toyota',
+            'toyotta': 'toyota',
+            'toyoda': 'toyota',
+            'toiota': 'toyota',
+            'toyot': 'toyota',
             'honda/hda': 'honda',
             'hda': 'honda',
             'hond': 'honda',
-            'all new honda': 'honda',
-            'honda new': 'honda',
-            'suzuki/szk': 'suzuki',
-            'szk': 'suzuki',
-            'suz': 'suzuki',
-            'all new suzuki': 'suzuki',
-            'suzuki new': 'suzuki',
-            'daihatsu/dht': 'daihatsu',
-            'dht': 'daihatsu',
-            'daih': 'daihatsu',
-            'daihat': 'daihatsu',
-            'all new daihatsu': 'daihatsu',
-            'daihatsu new': 'daihatsu',
-            'nissan/nsn': 'nissan',
-            'nsn': 'nissan',
-            'niss': 'nissan',
-            'all new nissan': 'nissan',
-            'nissan new': 'nissan',
-            'bmw/bmw': 'bmw',
-            'cooperone': 'mini',
-            'cooper': 'mini',
-            'minicooper': 'mini',
-            'mini cooper': 'mini',
-            'mini-cooper': 'mini',
-            'john cooper': 'mini',
-            'mazda/mzd': 'mazda',
-            'mzd': 'mazda',
-            'maz': 'mazda',
-            'all new mazda': 'mazda',
-            'mazda new': 'mazda',
-            'vw': 'volkswagen',
-            'volkswagon': 'volkswagen',
-            'volks': 'volkswagen',
-            'all new vw': 'volkswagen',
-            'vw new': 'volkswagen',
-            'hyundai/hyu': 'hyundai',
-            'hyu': 'hyundai',
-            'hyun': 'hyundai',
-            'all new hyundai': 'hyundai',
-            'hyundai new': 'hyundai',
-            'mitsubishi/mit': 'mitsubishi',
-            'mit': 'mitsubishi',
-            'mits': 'mitsubishi',
-            'mitsu': 'mitsubishi',
-            'all new mitsubishi': 'mitsubishi',
-            'mitsubishi new': 'mitsubishi',
-            'kia/kia': 'kia',
-            'porsche': 'porsche',
-            'pors': 'porsche',
-            'porche': 'porsche',
-            'peugeot': 'peugeot',
-            'peug': 'peugeot',
-            'jeep': 'jeep',
-            'chevrolet': 'chevrolet',
-            'chevy': 'chevrolet',
-            'chev': 'chevrolet',
-            'landrover': 'land rover',
-            'land-rover': 'land rover',
-            'range rover': 'land rover',
-            'range-rover': 'land rover',
-        }.items():
-            self.all_brand_variations.add(alias)
-            self.brand_mapping[alias] = brand
+            'hounda': 'honda',
+            'honnda': 'honda',
+            'hondah': 'honda',
+            'h.o.n.d.a': 'honda',
+            'bee-em': 'bmw',
+            'beemw': 'bmw',
+            'b.m.w': 'bmw',
+            'bmv': 'bmw',
+            'bee em': 'bmw',
+            'beem': 'bmw',
+            'beemer': 'bmw',
+            'bimmer': 'bmw',
+            'bmwe': 'bmw',
+            'dhaitsu': 'daihatsu',
+            'daihatsuu': 'daihatsu',
+            'diahatsu': 'daihatsu',
+            'dahiatsu': 'daihatsu',
+            'dahatsu': 'daihatsu',
+            'dhatsu': 'daihatsu',
+            'daihatso': 'daihatsu',
+            'daihats': 'daihatsu'
+        }
+
+        # Filter out noise words and add valid brand mappings
+        for alias, brand in mapping_dict.items():
+            if alias not in noise_words:
+                self.all_brand_variations.add(alias)
+                self.brand_mapping[alias] = brand
 
     def read_excel(self, file_path):
         """Read Excel file with simplified error handling."""
@@ -158,17 +139,29 @@ class CarWashDataProcessor:
         if pd.isna(text) or not isinstance(text, str):
             return None
 
-        # Convert to uppercase and replace common separators
+        # Convert to uppercase and strip
         text = text.upper().strip()
+
+        # Handle special character patterns more comprehensively
+        # Handle dots (e.g., B.M.W -> BMW)
+        text = re.sub(r'([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])', r'\1\2\3\4\5', text)
+        text = re.sub(r'([A-Z])[.\s-]*([A-Z])[.\s-]*([A-Z])', r'\1\2\3', text)
+
+        # Replace brand-specific patterns
+        text = re.sub(r'BEE[\s-]*EM', 'BMW', text)
+        text = re.sub(r'M[\s-]*BENZ', 'MERCEDES', text)
 
         # Replace various separators with spaces
         text = re.sub(r'[-/\.,]', ' ', text)
+
+        # Remove special characters but preserve alphanumeric
+        text = re.sub(r'[^A-Z0-9\s]', '', text)
 
         # Remove multiple spaces
         text = re.sub(r'\s+', ' ', text)
 
         # Remove common noise words
-        text = re.sub(r'\b(ALL NEW|NEW|THE|TYPE|SERIES|ALL)\b', '', text, flags=re.IGNORECASE)
+        text = re.sub(r'\b(ALL NEW|NEW|THE|TYPE|SERIES|ALL|STORE|DEALER|CAR|VS|DRAG|RACE|BEATING|ON|TRACK|MY|IS|BETTER|THAN)\b', '', text, flags=re.IGNORECASE)
 
         # Clean up any remaining whitespace
         text = text.strip()
@@ -227,10 +220,15 @@ class CarWashDataProcessor:
 
         logger.debug(f"Processing text for brand matching: '{text}'")
 
+        # Process for dotted/hyphenated brand names first
+        text = self.normalize_text(text)
+        if not text:
+            return None, -1
+
         # Try exact matches first (case insensitive)
         text_lower = text.lower()
-        for brand in self.all_brand_variations:
-            if brand.lower() == text_lower:
+        for brand in sorted(self.all_brand_variations, key=len, reverse=True):
+            if brand.lower() in text_lower:
                 matched_brand = self.brand_mapping.get(brand, brand)
                 logger.debug(f"Found exact brand match: {matched_brand}")
                 return matched_brand, 100
@@ -239,24 +237,26 @@ class CarWashDataProcessor:
         best_match = process.extractOne(
             text_lower,
             self.all_brand_variations,
-            scorer=fuzz.token_set_ratio
+            scorer=fuzz.token_set_ratio,
+            score_cutoff=85  # Increased threshold
         )
         logger.debug(f"Token set ratio match result: {best_match}")
 
-        if best_match and best_match[1] >= self.brand_threshold:
+        if best_match:
             matched_brand = self.brand_mapping.get(best_match[0], best_match[0])
             logger.debug(f"Found fuzzy brand match: {matched_brand} with score {best_match[1]}")
             return matched_brand, best_match[1]
 
-        # Try partial ratio for heavily misspelled brands
+        # Try partial ratio as last resort
         partial_match = process.extractOne(
             text_lower,
             self.all_brand_variations,
-            scorer=fuzz.partial_ratio
+            scorer=fuzz.partial_ratio,
+            score_cutoff=80  # Increased threshold
         )
         logger.debug(f"Partial ratio match result: {partial_match}")
 
-        if partial_match and partial_match[1] >= 75:
+        if partial_match:
             matched_brand = self.brand_mapping.get(partial_match[0], partial_match[0])
             logger.debug(f"Found partial brand match: {matched_brand} with score {partial_match[1]}")
             return matched_brand, partial_match[1]
@@ -273,24 +273,36 @@ class CarWashDataProcessor:
         if not models:
             return None, -1
 
-        logger.debug(f"Processing text for model matching: '{text}' (Brand: {brand})")
+        # Clean the input text more carefully to preserve model information
+        text = text.lower().strip()
 
-        # Clean the input text
-        text = re.sub(r'\b(19|20)\d{2}\b', '', text)  # Remove years
-        text = re.sub(r'\b(new|all|series|type|model)\b', '', text.lower(), flags=re.IGNORECASE)  # Remove common words
-        text = re.sub(r'[^\w\s-]', ' ', text)  # Remove special characters but keep hyphens
+        # Special handling for alphanumeric models (e.g., C200, 320i)
+        alphanumeric_match = re.search(r'([a-z])[-\s]*(\d{3})', text)
+        if alphanumeric_match and brand.lower() in ['mercedes', 'bmw']:
+            model_text = f"{alphanumeric_match.group(1)}{alphanumeric_match.group(2)}"
+            for model in models:
+                if model_text in model.lower():
+                    return model, 100
+
+        # Remove years but preserve model numbers
+        text = re.sub(r'\b(19|20)\d{2}\b', '', text)
+
+        # Remove noise words but preserve model-specific terms
+        noise_words = ['new', 'all', 'type', 'model', 'store', 'dealer', 'car']
+        for word in noise_words:
+            text = re.sub(r'\b' + word + r'\b', '', text, flags=re.IGNORECASE)
+
+        # Clean up but preserve hyphens and numbers
+        text = re.sub(r'[^\w\s-]', ' ', text)
         text = re.sub(r'\s+', ' ', text).strip()
 
-        logger.debug(f"Cleaned text for model matching: '{text}'")
+        # Don't proceed if text is too short after cleaning
+        if len(text) < 2:
+            return None, -1
 
-        # Special handling for series numbers and common variants
+        # Special handling for series numbers
         text = re.sub(r'series(\d)', r'\1-series', text, flags=re.IGNORECASE)
         text = re.sub(r'(\d)series', r'\1-series', text, flags=re.IGNORECASE)
-        text = re.sub(r'hr-?v', 'hr-v', text, flags=re.IGNORECASE)  # Normalize HR-V variants
-        text = re.sub(r'cr-?v', 'cr-v', text, flags=re.IGNORECASE)  # Normalize CR-V variants
-        text = re.sub(r'br-?v', 'br-v', text, flags=re.IGNORECASE)  # Normalize BR-V variants
-
-        logger.debug(f"Normalized text for model matching: '{text}'")
 
         # Special case for BMW series
         if brand.lower() == 'bmw' and re.search(r'\d', text):
@@ -298,40 +310,24 @@ class CarWashDataProcessor:
             if series_num:
                 series = f"{series_num.group(1)}-series"
                 if series in models:
-                    logger.debug(f"Found exact BMW series match: {series}")
                     return series, 100
 
-        # Find best match using multiple matching methods
-        token_set_match = process.extractOne(
-            text.lower(),
+        # Try exact matches first
+        for model in models:
+            if model.lower() in text:
+                return model, 100
+
+        # Use token set ratio for fuzzy matching
+        best_match = process.extractOne(
+            text,
             models,
-            scorer=fuzz.token_set_ratio
+            scorer=fuzz.token_set_ratio,
+            score_cutoff=self.model_threshold
         )
-        logger.debug(f"Token set ratio model match result: {token_set_match}")
 
-        token_sort_match = process.extractOne(
-            text.lower(),
-            models,
-            scorer=fuzz.token_sort_ratio
-        )
-        logger.debug(f"Token sort ratio model match result: {token_sort_match}")
+        if best_match:
+            return best_match[0], best_match[1]
 
-        partial_ratio_match = process.extractOne(
-            text.lower(),
-            models,
-            scorer=fuzz.partial_ratio
-        )
-        logger.debug(f"Partial ratio model match result: {partial_ratio_match}")
-
-        # Use the best match among all methods
-        matches = [m for m in [token_set_match, token_sort_match, partial_ratio_match] if m]
-        if matches:
-            best_match = max(matches, key=lambda x: x[1])
-            if best_match[1] >= self.model_threshold:
-                logger.debug(f"Found model match: {best_match[0]} with score {best_match[1]}")
-                return best_match[0], best_match[1]
-
-        logger.debug(f"No model match found for text: {text}")
         return None, -1
 
     def extract_brand_model(self, text):
@@ -343,27 +339,57 @@ class CarWashDataProcessor:
         if not text:
             return None, None
 
-        # First try to find brand
-        brand, brand_score = self.find_best_brand_match(text)
+        # Initialize brand to None
+        brand = None
+        brand_score = -1
+
+        # For comparative statements (X better than Y),
+        # prioritize the first brand mentioned
+        if ' THAN ' in text:
+            parts = text.split(' THAN ')
+            # Try to find brand in the first part
+            brand, brand_score = self.find_best_brand_match(parts[0])
+            if brand:
+                # Remove everything after "THAN" for model matching
+                text = parts[0]
+
+        # If no brand found in first part or not a comparative statement,
+        # proceed with normal brand detection
         if not brand:
-            # Try splitting by whitespace and check each part
-            parts = text.split()
-            for part in parts:
-                brand, brand_score = self.find_best_brand_match(part)
-                if brand:
-                    break
+            brand, brand_score = self.find_best_brand_match(text)
+            if not brand:
+                # Try splitting by whitespace and check each part
+                parts = text.split()
+                for part in parts:
+                    brand, brand_score = self.find_best_brand_match(part)
+                    if brand:
+                        break
 
         if not brand:
             return None, None
 
+        # For brand comparison cases (e.g., "TOYOTA vs HONDA"),
+        # don't try to extract model
+        if ' VS ' in text or ' THAN ' in text:
+            return brand, None
+
         # Remove the matched brand name from text for better model matching
-        text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+        # but preserve potential model information
+        text_without_brand = text
+        for variant in self.all_brand_variations:
+            if variant.lower() in text.lower():
+                text_without_brand = re.sub(
+                    r'\b' + re.escape(variant) + r'\b',
+                    '',
+                    text_without_brand,
+                    flags=re.IGNORECASE
+                )
+
         text_without_brand = re.sub(r'\s+', ' ', text_without_brand).strip()
 
         # Then look for model
         model, model_score = self.find_best_model_match(text_without_brand, brand)
 
-        logger.debug(f"Extraction results - Brand: {brand} ({brand_score}), Model: {model} ({model_score})")
         return brand, model
 
     def process_notes(self):
