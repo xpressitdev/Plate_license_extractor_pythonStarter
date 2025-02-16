@@ -211,36 +211,18 @@ class CarWashDataProcessor:
             match = re.search(pattern, text)
             if match:
                 plate = match.group(1)
-                # Clean up the plate number
-                plate = re.sub(r'\s+', '', plate).strip()  # Remove all spaces
-                # Remove leading/trailing hyphens
-                plate = re.sub(r'^-|-$', '', plate)
+                # Clean up the plate number (remove spaces and hyphens)
+                plate = re.sub(r'[\s-]+', '', plate).strip()
 
-                # Additional validation
-                if re.match(r'^[BK][A-Z]{1,2}\d{4}$', plate):  # Standard format validation
+                # Basic validation - must start with B or K and contain at least one number
+                if re.match(r'^[BK][A-Z]{0,2}\d+$', plate):
                     matches.append(plate)
-                    continue
-
-                # Flexible format validation
-                plate_parts = re.match(r'^([BK][A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$', plate)
-                if plate_parts:
-                    prefix, numbers, suffix = plate_parts.groups()
-                    # Ensure proper formatting
-                    if len(numbers) == 4:  # We want exactly 4 digits
-                        formatted_plate = f"{prefix}{numbers}{suffix}" if suffix else f"{prefix}{numbers}"
-                        matches.append(formatted_plate)
 
         if matches:
-            # If we found multiple matches, prefer the one that matches our standard format
-            for plate in matches:
-                if re.match(r'^[BK][A-Z]{1,2}\d{4}$', plate):
-                    logger.debug(f"Found valid license plate: {plate}")
-                    return plate.strip()
-
-            # If no standard format found, return the first match
-            plate = matches[0]
-            logger.debug(f"Found valid license plate: {plate}")
-            return plate.strip()
+            # Sort matches by length and take the longest one (more likely to be complete)
+            matches.sort(key=len, reverse=True)
+            logger.debug(f"Found valid license plate: {matches[0]}")
+            return matches[0]
 
         logger.debug("No valid license plate found")
         return "No Input"
