@@ -128,16 +128,22 @@ def upload_file():
 
         # Send the processed file
         logger.info("Sending processed file back to user")
-        return send_file(
+        response = send_file(
             output_path,
             as_attachment=True,
             download_name=f'processed_car_wash_data_{timestamp}.xlsx',
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
 
+        # Add headers to prevent caching
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+
     except Exception as e:
         logger.error(f"Error processing file: {str(e)}")
-        flash(f'Error processing file: {str(e)}')
+        flash('Error processing file: Please try again')
         return redirect(url_for('index'))
 
 if __name__ == '__main__':
