@@ -38,7 +38,7 @@ def test_challenging_brand_cases():
 
         # Additional comparative cases
         "TOYTA better than HONDA CRV",         # Should detect Toyota
-        "This MERSEDES beats my old TOYOTTA",  # Should detect Mercedes
+        "This MERSEDES beats my old TOYOTA",  # Should detect Mercedes
         "New HONDA is faster than old BMW"     # Should detect Honda
     ]
 
@@ -101,6 +101,7 @@ def test_blank_inputs():
         print(f"Extracted Plate: {plate}")
         print("-" * 50)
 
+
 def test_mixed_content():
     processor = CarWashDataProcessor()
 
@@ -138,8 +139,157 @@ def test_mixed_content():
         print(f"Extracted Plate: {plate}")
         print("-" * 50)
 
+
+def test_comprehensive_brand_cases():
+    processor = CarWashDataProcessor()
+
+    test_cases = [
+        # Numeric suffixes
+        "ToYoTa123 B1234ABC",  # Should detect Toyota
+        "HONDA456 Jazz",       # Should detect Honda
+        "BMW789 X5",          # Should detect BMW
+
+        # Prefixed brands
+        "Customer: TOYOTA Innova",
+        "Car: HONDA Civic",
+        "Vehicle: BMW 320i",
+        "ID:12345 MERCEDES C200",
+
+        # Multiple brands with noise
+        "TOYOTA better than HONDA",
+        "Customer chose MERCEDES over BMW",
+        "Comparing HONDA and TOYOTA performance",
+
+        # Mixed case with special characters
+        "T.o.y.o.t.a Innova",
+        "H-O-N-D-A Civic",
+        "B*M*W X5",
+
+        # Regional variations and common misspellings
+        "toyoda avanza",     # Common misspelling
+        "hunday accent",     # Should not detect as valid brand
+        "mersedes c200",     # Should detect as Mercedes
+        "bee-em-double-u",   # Should detect as BMW
+    ]
+
+    print("\nTesting comprehensive brand detection cases...\n")
+    for test_input in test_cases:
+        brand, model = processor.extract_brand_model(test_input)
+        print(f"Input: {test_input}")
+        print(f"Extracted Brand: {brand}")
+        print(f"Extracted Model: {model}")
+        print("-" * 50)
+
+def test_model_detection():
+    processor = CarWashDataProcessor()
+
+    test_cases = [
+        # Standard model names
+        ("Toyota Innova B1234ABC", "toyota", "innova"),
+        ("Honda Jazz BAK5678", "honda", "jazz"),
+        ("BMW X5 B9012XYZ", "bmw", "x5"),
+
+        # Models with numbers
+        ("Mercedes C200 AMG B3456DEF", "mercedes", "c200"),
+        ("BMW 320i Sport B7890GHI", "bmw", "320i"),
+        ("BMW 530i M B1357JKL", "bmw", "530i"),
+
+        # Models with special characters
+        ("Nissan X-Trail B2468MNO", "nissan", "x-trail"),
+        ("Honda HR-V B9876PQR", "honda", "hr-v"),
+        ("BMW X-Drive B5432STU", "bmw", "x3"),
+
+        # Models with variants
+        ("Toyota Innova Reborn B8765VWX", "toyota", "innova reborn"),
+        ("Honda Jazz RS BAK4321YZ", "honda", "jazz rs"),
+        ("Toyota Avanza Veloz B9999AAA", "toyota", "avanza veloz"),
+
+        # Complex cases
+        ("Customer's MERCEDES-BENZ C200 2023 B1111BBB", "mercedes", "c200"),
+        ("My BMW 320i M Sport BAK2222CCC", "bmw", "320i"),
+        ("All New Toyota Innova B3333DDD", "toyota", "innova")
+    ]
+
+    print("\nTesting model detection cases...\n")
+    for test_input, expected_brand, expected_model in test_cases:
+        brand, model = processor.extract_brand_model(test_input)
+        print(f"Input: {test_input}")
+        print(f"Expected Brand: {expected_brand}, Got: {brand}")
+        print(f"Expected Model: {expected_model}, Got: {model}")
+        print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
+        print("-" * 50)
+
+def test_model_edge_cases():
+    processor = CarWashDataProcessor()
+
+    test_cases = [
+        # Mixed alphanumeric with variants
+        ("BMW 320i xDrive M Sport", "bmw", "320i"),
+        ("Mercedes C300 4MATIC AMG", "mercedes", "c300"),
+        ("BMW M340i xDrive", "bmw", "340i"),
+
+        # Multiple number patterns
+        ("BMW X5 3.0i M", "bmw", "x5"),
+        ("Toyota Innova 2.4V", "toyota", "innova"),
+        ("BMW X3 xDrive20i", "bmw", "x3"),
+
+        # Special editions
+        ("Honda Jazz RS CVT Special Edition", "honda", "jazz rs"),
+        ("Toyota Fortuner VRZ 4x2", "toyota", "fortuner vrz"),
+        ("Toyota Kijang Innova V 2.0", "toyota", "innova"),
+
+        # Models with multiple hyphens
+        ("Nissan X-Trail T32 2.5 X-Tremer", "nissan", "x-trail"),
+        ("Honda HR-V 1.5L E-CVT", "honda", "hr-v"),
+        ("Toyota All New Cross", "toyota", "cross"),
+
+        # More complex variant combinations
+        ("Mercedes-Benz C300 AMG Line 4MATIC", "mercedes", "c300"),
+        ("BMW 530i M Sport xDrive", "bmw", "530i"),
+        ("Toyota Fortuner 4x4 VRZ TRD", "toyota", "fortuner vrz"),
+
+        # Additional challenging cases
+        ("BMW 3-Series 330i xDrive", "bmw", "3-series"),
+        ("Mercedes E200 Avantgarde Line", "mercedes", "e200"),
+        ("BMW X5 M50i xDrive", "bmw", "x5"),
+        ("Toyota Fortuner 2.8 VRZ 4x4 TRD Sportivo", "toyota", "fortuner vrz"),
+        ("Honda Jazz 1.5 RS CVT Two-Tone", "honda", "jazz rs"),
+        ("Nissan X-Trail 2.5L Hybrid e-POWER", "nissan", "x-trail"),
+
+        # M-series and AMG variants
+        ("BMW M3 Competition", "bmw", "m3"),
+        ("BMW M4 xDrive", "bmw", "m4"),
+        ("BMW M5 CS", "bmw", "m5"),
+        ("Mercedes-AMG C63 S", "mercedes", "c63"),
+        ("Mercedes-AMG E53 4MATIC+", "mercedes", "e53"),
+        ("Mercedes-AMG GT 63 S", "mercedes", "gt"),
+        ("Mercedes C63s AMG", "mercedes", "c63"),
+        ("Mercedes-AMG C43 4MATIC+", "mercedes", "c43"),
+        ("BMW M340i xDrive", "bmw", "340i"),
+        ("BMW M440i Gran Coupe", "bmw", "4-series"),
+
+        # Gran Coupe and special editions
+        ("BMW 840i Gran Coupe", "bmw", "8-series"),
+        ("BMW M850i xDrive Gran Coupe", "bmw", "8-series"),
+        ("Mercedes-Benz CLS 450 4MATIC", "mercedes", "cls450"),
+        ("BMW M4 Competition xDrive", "bmw", "m4"),
+        ("Mercedes-AMG C 63 S E PERFORMANCE", "mercedes", "c63")
+    ]
+
+    print("\nTesting model edge cases...\n")
+    for test_input, expected_brand, expected_model in test_cases:
+        brand, model = processor.extract_brand_model(test_input)
+        print(f"Input: {test_input}")
+        print(f"Expected Brand: {expected_brand}, Got: {brand}")
+        print(f"Expected Model: {expected_model}, Got: {model}")
+        print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
+        print("-" * 50)
+
 if __name__ == "__main__":
     test_challenging_brand_cases()
     test_model_based_brand_inference()
     test_blank_inputs()
     test_mixed_content()
+    test_comprehensive_brand_cases()
+    test_model_detection()
+    test_model_edge_cases()  # Add the new edge case tests

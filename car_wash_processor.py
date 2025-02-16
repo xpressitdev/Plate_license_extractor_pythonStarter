@@ -319,7 +319,7 @@ class CarWashDataProcessor:
         # Special handling for alphanumeric models (e.g., C200, 320i)
         alpha_num_patterns = [
             (r'(?<![a-z0-9])c[- ]?(\d{3})(?![0-9])', 'mercedes'),  # C200, C-200, C 200
-            (r'(?<![a-z0-9])(\d{3})i?[- ]?(m|sport)?(?![0-9])', 'bmw'),  # 320i, 320i M, 320 Sport
+            (r'(?<![a-z0-9])(\d{3})i?[- ]?(m|sport)(?![0-9])', 'bmw'),  # 320i, 320i M, 320 Sport
             (r'(?<![a-z0-9])x[- ]?(\d)(?![0-9])', 'bmw')  # X5, X-5, X 5
         ]
 
@@ -377,53 +377,114 @@ class CarWashDataProcessor:
         if not models:
             return None, -1
 
-        # Clean the input text more carefully to preserve model information
         text = text.lower().strip()
 
         # Special handling for alphanumeric models (e.g., C200, 320i)
-        alphanumeric_match = re.search(r'([a-z])[-\s]*(\d{3})', text)
-        if alphanumeric_match and brand.lower() in ['mercedes', 'bmw']:
-            model_text = f"{alphanumeric_match.group(1)}{alphanumeric_match.group(2)}"
-            for model in models:
-                if model_text in model.lower():
-                    return model, 100
+        if brand.lower() == 'mercedes':
+            # Enhanced pattern to capture all Mercedes classes (C, E, S) and AMG variants
+            class_match = re.search(r'(?:(?:amg[-\s]+)?[ces][-\s]*(\d{2,3})|amg[-\s]+(?:gt|[ces])[-\s]*(\d{2,3}))[si]?(?:\s+(?:amg|4matic[\+]?|avantgarde|line))?', text)
+            if class_match:
+                number = class_match.group(1) or class_match.group(2)
+                prefix = 'gt' if 'gt' in text.lower() else class_match.group(0)[0]
+                model_text = f"{prefix}{number}"
+                for model in models:
+                    if model_text in model.lower():
+                        return model, 100
 
-        # Remove years but preserve model numbers
-        text = re.sub(r'\b(19|20)\d{2}\b', '', text)
+            # Additional pattern for AMG-specific models
+            amg_match = re.search(r'amg[-\s]+([ces]\d{2,3})[s]?(?:\s+(?:4matic[\+]?|line))?', text, re.IGNORECASE)
+            if amg_match:
+                model_text = amg_match.group(1).lower()
+                for model in models:
+                    if model_text in model.lower():
+                        return model, 100
 
-        # Remove noise words but preserve model-specific terms
-        noise_words = ['new', 'all', 'type', 'model', 'store', 'dealer', 'car']
-        for word in noise_words:
-            text = re.sub(r'\b' + word + r'\b', '', text, flags=re.IGNORECASE)
+        if brand.lower() == 'bmw':
+            # Handle M-series specifically
+            m_series_match = re.search(r'm(\d)(?:\s+(?:competition|cs|xdrive))?', text, re.IGNORECASE)
+            if m_series_match:
+                model_text = f"m{m_series_match.group(1)}"
+                for model in models:
+                    if model_text == model.lower():
+                        return model, 100
 
-        # Clean up but preserve hyphens and numbers
-        text = re.sub(r'[^\w\s-]', ' ', text)
-        text = re.sub(r'\s+', ' ', text).strip()
+            # Enhanced BMW series detection with Competition variants
+            series_match = re.search(r'(\d{3})[i]?(?:\s*(?:x?drive|[m]\s*(?:sport|performance|competition))?)', text)
+            if series_match:
+                model_text = series_match.group(1) + ('i' if 'i' in text else '')
+                for model in models:
+                    if model_text in model.lower():
+                        return model, 100
 
-        # Don't proceed if text is too short after cleaning
-        if len(text) < 2:
-            return None, -1
+            # Improved X-series pattern with M variants
+            x_series_match = re.search(r'x(\d)(?:[-.]\d)?[mi]?\s*(?:x?drive|m?\s*(?:sport|performance|competition))?', text)
+            if x_series_match:
+                model_text = f"x{x_series_match.group(1)}"
+                for model in models:
+                    if model_text in model.lower():
+                        return model, 100
 
-        # Special handling for series numbers
-        text = re.sub(r'series(\d)', r'\1-series', text, flags=re.IGNORECASE)
-        text = re.sub(r'(\d)series', r'\1-series', text, flags=re.IGNORECASE)
-
-        # Special case for BMW series
-        if brand.lower() == 'bmw' and re.search(r'\d', text):
-            series_num = re.search(r'(\d)', text)
-            if series_num:
-                series = f"{series_num.group(1)}-series"
+            # Enhanced series designation pattern with Gran Coupe and numerical variants
+            series_name_match = re.search(r'(\d)[-\s]?(?:series|gran\s+coupe)(?:\s+\d{3}[i]?)?', text)
+            if series_name_match:
+                series = f"{series_name_match.group(1)}-series"
                 if series in models:
                     return series, 100
 
-        # Try exact matches first
-        for model in models:
-            if model.lower() in text:
+        # Preserve hyphenated model names
+        model_numbers = re.findall(r'[a-z]-[a-z0-9]+', text)
+        preserved_text = text
+        for model in model_numbers:
+            placeholder = f"MODEL{hash(model)}"
+            preserved_text = preserved_text.replace(model, placeholder)
+
+        # Enhanced cleaning patterns
+        preserved_text = re.sub(r'\s+\d\.\d+[l]?\s+', ' ', preserved_text)  # Remove displacement
+        preserved_text = re.sub(r'\b(19|20)\d{2}\b', '', preserved_text)    # Remove years
+        preserved_text = re.sub(r'\b(all new|new|the|type|model|car)\b', '', preserved_text)
+
+        # Expanded variant patterns
+        variant_patterns = {
+            'vr[z]': 'vrz',
+            'rs(?:\s+cvt)?': 'rs',
+            '4x[2-4]': '',
+            'special edition': '',
+            'e-cvt': '',
+            'sportivo': '',
+            'two-tone': '',
+            'hybrid': '',
+            'e-power': '',
+            'avantgarde': '',
+            'line': '',
+            'performance': '',
+            'xdrive': '',
+            'm\s*sport': '',
+            'trd': '',
+            '(?:dual )?vvt-?i': '',
+            'competition': '',
+            'cs': '',
+            'gran\s+coupe': '',
+            '4matic[\+]?': '',
+            's\s*line': '',
+            'amg\s*line': ''
+        }
+        for pattern, replacement in variant_patterns.items():
+            preserved_text = re.sub(pattern, replacement, preserved_text)
+
+        # Restore hyphenated models
+        for model in model_numbers:
+            placeholder = f"MODEL{hash(model)}"
+            preserved_text = preserved_text.replace(placeholder, model)
+
+        # Try exact matches first with word boundaries
+        for model in sorted(models, key=len, reverse=True):
+            model_pattern = r'\b' + re.escape(model.lower()) + r'\b'
+            if re.search(model_pattern, preserved_text):
                 return model, 100
 
         # Use token set ratio for fuzzy matching
         best_match = process.extractOne(
-            text,
+            preserved_text,
             models,
             scorer=fuzz.token_set_ratio,
             score_cutoff=self.model_threshold
@@ -447,7 +508,8 @@ class CarWashDataProcessor:
 
         # Remove common prefixes/labels while preserving the actual content
         text = re.sub(r'^(CUSTOMER:|CAR:|ID:|PLATE:)\s*', '', text)
-        text = re.sub(r'[*!@#$%^&+=]', ' ', text)
+        # Handle special characters between letters (preserve word structure)
+        text = re.sub(r'([A-Z])[*!@#$%^&+=]([A-Z])', r'\1\2', text)
         text = re.sub(r'\s+', ' ', text).strip()
 
         logger.info(f"Normalized text: {text}")
