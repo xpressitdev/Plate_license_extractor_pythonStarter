@@ -273,6 +273,28 @@ def test_model_edge_cases():
         ("BMW M850i xDrive Gran Coupe", "bmw", "8-series"),
         ("Mercedes-Benz CLS 450 4MATIC", "mercedes", "cls450"),
         ("BMW M4 Competition xDrive", "bmw", "m4"),
+        ("Mercedes-AMG C 63 S E PERFORMANCE", "mercedes", "c63"),
+
+        # Additional BMW M variants
+        ("BMW M3 Competition xDrive", "bmw", "m3"),
+        ("BMW M4 CSL", "bmw", "m4"),
+        ("BMW M5 Competition", "bmw", "m5"),
+        ("BMW M8 Gran Coupe Competition", "bmw", "8-series"),
+        ("BMW M440i xDrive Gran Coupe", "bmw", "4-series"),
+
+        # Additional Mercedes-AMG variants
+        ("Mercedes-AMG GT 63 S E Performance", "mercedes", "gt"),
+        ("Mercedes-AMG C 43 4MATIC", "mercedes", "c43"),
+        ("Mercedes-AMG E 53 Coupe 4MATIC+", "mercedes", "e53"),
+        ("Mercedes-AMG CLS 53 4MATIC+", "mercedes", "cls53"),
+        ("Mercedes-AMG S 63 E Performance", "mercedes", "s63"),
+
+        # M Performance and AMG edge cases
+        ("BMW M340i xDrive", "bmw", "340i"),
+        ("BMW M440i Gran Coupe", "bmw", "4-series"),
+        ("Mercedes C63s AMG", "mercedes", "c63"),
+        ("Mercedes-AMG C43 4MATIC+", "mercedes", "c43"),
+        ("BMW M4 Competition xDrive", "bmw", "m4"),
         ("Mercedes-AMG C 63 S E PERFORMANCE", "mercedes", "c63")
     ]
 
