@@ -418,7 +418,12 @@ class CarWashDataProcessor:
                 return None, -1
 
             # Handle Jolion variants with more flexible matching
-            jolion_match = re.search(r'jolion(?:\s+(?:ultra|lux|s))?', text, re.IGNORECASE)
+            jolion_match = re.search(
+                r'(?:(?:bh[-\s]*3[-\s]*)?jolion|jolion(?:\s+bh[-\s]*3)?)'
+                r'(?:\s+(?:ultra|lux|s|premium))?',
+                text,
+                re.IGNORECASE
+            )
             if jolion_match:
                 full_match = jolion_match.group(0).lower()
                 logger.debug(f"Jolion match found: {full_match}")
@@ -426,20 +431,25 @@ class CarWashDataProcessor:
                 # Try exact matches first
                 for model in sorted(models, key=len, reverse=True):
                     model_lower = model.lower()
-                    if text.find(model_lower) != -1:
-                        logger.debug(f"Found complete Jolion model match: {model}")
+                    if model_lower in text.lower():
+                        logger.debug(f"Found complete Jolion model match: {model_lower}")
                         return model_lower, 100
 
-                # Try extracting variant
-                variant_match = re.search(r'jolion\s+(ultra|lux|s)\b', text, re.IGNORECASE)
+                # Remove BH3 prefix for better variant matching
+                clean_text = re.sub(r'bh[-\s]*3[-\s]*', '', text, flags=re.IGNORECASE)
+                logger.debug(f"Text after BH3 removal: {clean_text}")
+
+                # Extract variant if present
+                variant_match = re.search(r'jolion\s+(ultra|lux|s|premium)\b', clean_text, re.IGNORECASE)
                 if variant_match:
                     complete_model = f"jolion {variant_match.group(1).lower()}"
                     if complete_model in [m.lower() for m in models]:
+                        logger.debug(f"Found Jolion variant: {complete_model}")
                         return complete_model, 100
 
-                # Default to base Jolion if no specific variant matched
+                # Return base Jolion model if no variant matched
                 if 'jolion' in [m.lower() for m in models]:
-                    logger.debug("Returning base Jolion model")
+                    logger.debug("Returning base Jolion model after cleaning")
                     return 'jolion', 100
                 return None, -1
 

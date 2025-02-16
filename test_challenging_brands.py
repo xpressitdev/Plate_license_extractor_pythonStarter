@@ -344,6 +344,31 @@ def test_haval_models():
         print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
         print("-" * 50)
 
+def test_haval_jolion_cases():
+    processor = CarWashDataProcessor()
+
+    test_cases = [
+        # Basic Jolion cases
+        ("BH3 Haval Jolion", "haval", "jolion"),
+        ("BH3 HAVAL JOLION ULTRA", "haval", "jolion ultra"),
+        ("BH3 HVL Jolion Lux", "haval", "jolion lux"),
+        ("BH3 Great Wall Jolion S", "haval", "jolion s"),
+
+        # Edge cases with different formats
+        ("Haval BH3 Jolion", "haval", "jolion"),
+        ("HAVAL JOLION BH3", "haval", "jolion"),
+        ("BH-3 Haval Jolion Ultra", "haval", "jolion ultra")
+    ]
+
+    print("\nTesting Haval Jolion detection specifically...\n")
+    for test_input, expected_brand, expected_model in test_cases:
+        brand, model = processor.extract_brand_model(test_input)
+        print(f"Input: {test_input}")
+        print(f"Expected Brand: {expected_brand}, Got: {brand}")
+        print(f"Expected Model: {expected_model}, Got: {model}")
+        print(f"Match: {'✓' if brand.lower() == expected_brand.lower() and model.lower() == expected_model.lower() else '✗'}")
+        print("-" * 50)
+
 if __name__ == "__main__":
     test_challenging_brand_cases()
     test_model_based_brand_inference()
@@ -353,3 +378,4 @@ if __name__ == "__main__":
     test_model_detection()
     test_model_edge_cases()
     test_haval_models()
+    test_haval_jolion_cases()
