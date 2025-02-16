@@ -234,39 +234,45 @@ class CarWashDataProcessor:
         if not text:
             return None, -1
 
-        # Special handling for AMG models
-        if 'AMG' in text:
-            if any(model in text for model in ['C200', 'C300', 'C250']):
-                return 'mercedes', 100
+        # First try to find brand by model (some texts only mention the model)
+        brand, score = self.find_brand_by_model(text)
+        if brand:
+            return brand, score
 
         # Try exact matches first (case insensitive)
         text_lower = text.lower()
+        words = text_lower.split()
+
+        # Check each word separately for brand matches
+        for word in words:
+            if word in self.brand_mapping:
+                matched_brand = self.brand_mapping[word]
+                return matched_brand, 100
+
+        # Try partial matches in brand variations
         for brand in sorted(self.all_brand_variations, key=len, reverse=True):
             if brand.lower() in text_lower:
                 matched_brand = self.brand_mapping.get(brand, brand)
-                logger.debug(f"Found exact brand match: {matched_brand}")
                 return matched_brand, 100
 
-        # Try fuzzy matching with each word in the text
-        words = text_lower.split()
+        # If no exact match found, try fuzzy matching with each word
+        highest_score = -1
+        best_match = None
+
         for word in words:
-            if len(word) >= 3:  # Only consider words of 3 or more characters
-                best_match = process.extractOne(
+            if len(word) >= 2:  # Consider words of 2 or more characters
+                match = process.extractOne(
                     word,
                     self.all_brand_variations,
                     scorer=fuzz.token_set_ratio,
                     score_cutoff=85
                 )
-                if best_match:
-                    matched_brand = self.brand_mapping.get(best_match[0], best_match[0])
-                    logger.debug(f"Found fuzzy brand match: {matched_brand} with score {best_match[1]}")
-                    return matched_brand, best_match[1]
+                if match and match[1] > highest_score:
+                    highest_score = match[1]
+                    best_match = match[0]
 
-        # Try to find brand by model if no brand found
-        brand, score = self.find_brand_by_model(text)
-        if brand:
-            logger.debug(f"Inferred brand {brand} from model name with score {score}")
-            return brand, score
+        if best_match:
+            return self.brand_mapping.get(best_match, best_match), highest_score
 
         return None, -1
 
@@ -293,20 +299,31 @@ class CarWashDataProcessor:
             'xenia': 'daihatsu',
             'avanza': 'toyota',
             'innova': 'toyota',
+            'fortuner': 'toyota',
             'jazz': 'honda',
             'civic': 'honda',
+            'vitara': 'suzuki',
+            'swift': 'suzuki',
+            'xtrail': 'nissan',
+            'x-trail': 'nissan',
+            'livina': 'nissan',
+            'myvi': 'perodua',
+            'axia': 'perodua',
             'c200': 'mercedes',
             'c300': 'mercedes',
             'c250': 'mercedes',
             '320i': 'bmw',
             '330i': 'bmw',
             'x5': 'bmw',
-            'amg': 'mercedes'  # Added AMG as Mercedes indicator
+            'defender': 'land rover',
+            'amg': 'mercedes'
         }
 
-        for model, brand in unique_model_indicators.items():
-            if model in text:
-                return brand, 100
+        # Check each word in the text for model indicators
+        words = text.split()
+        for word in words:
+            if word in unique_model_indicators:
+                return unique_model_indicators[word], 100
 
         return None, -1
 
