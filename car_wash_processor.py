@@ -212,24 +212,33 @@ class CarWashDataProcessor:
             if match:
                 plate = match.group(1)
                 # Clean up the plate number
-                plate = re.sub(r'\s+', ' ', plate).strip()
+                plate = re.sub(r'\s+', '', plate).strip()  # Remove all spaces
                 # Remove leading/trailing hyphens
                 plate = re.sub(r'^-|-$', '', plate)
 
-                # Additional validation to ensure we don't capture brand names
-                plate_parts = plate.split()
-                if any(part.lower() in self.all_brand_variations for part in plate_parts):
+                # Additional validation
+                if re.match(r'^[BK][A-Z]{1,2}\d{4}$', plate):  # Standard format validation
+                    matches.append(plate)
                     continue
 
-                # Verify it starts with B or K
-                if re.match(r'^[BK]', plate):
-                    matches.append(plate)
+                # Flexible format validation
+                plate_parts = re.match(r'^([BK][A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$', plate)
+                if plate_parts:
+                    prefix, numbers, suffix = plate_parts.groups()
+                    # Ensure proper formatting
+                    if len(numbers) == 4:  # We want exactly 4 digits
+                        formatted_plate = f"{prefix}{numbers}{suffix}" if suffix else f"{prefix}{numbers}"
+                        matches.append(formatted_plate)
 
         if matches:
-            # If we found multiple matches, take the first one
+            # If we found multiple matches, prefer the one that matches our standard format
+            for plate in matches:
+                if re.match(r'^[BK][A-Z]{1,2}\d{4}$', plate):
+                    logger.debug(f"Found valid license plate: {plate}")
+                    return plate.strip()
+
+            # If no standard format found, return the first match
             plate = matches[0]
-            # Format the plate number consistently
-            plate = re.sub(r'[-\s]+', ' ', plate)
             logger.debug(f"Found valid license plate: {plate}")
             return plate.strip()
 

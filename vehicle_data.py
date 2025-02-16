@@ -188,10 +188,30 @@ def get_brand_models(brand):
 
 # Common patterns for license plate numbers
 LICENSE_PLATE_PATTERNS = [
-    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)',  # Format: BAK 1234 ABC or B 1234 ABC
-    r'(?:^|\s)([BK][A-Z]{1,2}\d{1,4}[A-Z]{1,3})(?:\s|$)',        # Format: BAK1234ABC or B1234ABC
-    r'(?:^|\s)([BK][A-Z]{1,2}[-\s]\d{1,4}(?:[-\s][A-Z]{1,3})?)(?:\s|$)', # Format: B-1234 or BAK-1234-ABC
-    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4})(?:\s|$)',  # Format: B 1234 or KG 5678
-    r'(?:^|\s)([BK]\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)',  # Format: B 1234 ABC with optional spaces
-    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4})(?:\s.*)?$'  # Format: BAA 5887 followed by any text
+    # Format: B 1234 ABC or BAK 1234 ABC with optional spaces
+    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4}\s*[A-Z]{1,3})(?:\s|$)',
+
+    # Format: BAK1234ABC or B1234ABC (no spaces)
+    r'(?:^|\s)([BK][A-Z]{1,2}\d{1,4}[A-Z]{1,3})(?:\s|$)',
+
+    # Format: B-1234 or BAK-1234-ABC with optional dashes
+    r'(?:^|\s)([BK][A-Z]{1,2}[-\s]\d{1,4}(?:[-\s][A-Z]{1,3})?)(?:\s|$)',
+
+    # Format: B 1234 or BAK 1234 with optional space
+    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{1,4})(?:\s|$)',
+
+    # Format: BAC4455, BAU5750 (3-4 letters followed by 4 digits)
+    r'(?:^|\s)([BK][A-Z]{1,2}\d{4})(?:\s|$)',
+
+    # Format: BAE 3396 (3 letters, space, 4 digits)
+    r'(?:^|\s)([BK][A-Z]{2}\s*\d{4})(?:\s|$)',
+
+    # Format: B 1234 ABC with very flexible spacing
+    r'(?:^|\s)([BK]\s*[A-Z]{0,2}\s*\d{1,4}\s*[A-Z]{0,3})(?:\s|$)',
+
+    # Format: Plates at the end of string
+    r'(?:^|\s)([BK][A-Z]{1,2}\s*\d{4})$',
+
+    # Format: BAK1234 (no spaces, at end of string)
+    r'(?:^|\s)([BK][A-Z]{1,2}\d{4})$'
 ]
