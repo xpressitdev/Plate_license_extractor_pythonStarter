@@ -139,7 +139,7 @@ task = "packager.installForAll"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python app.py"
-waitForPort = 3004
+waitForPort = 3005
 
 [deployment]
 run = ["sh", "-c", "python car_wash_processor.py"]

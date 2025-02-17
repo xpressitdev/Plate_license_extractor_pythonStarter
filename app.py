@@ -19,24 +19,53 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-PORT = 3004  # Use the specified port from repository description
+PORT = 3005  # Changed from 3004 to avoid port conflicts
 MAX_RETRIES = 3
 RETRY_DELAY = 2  # seconds
 
 def cleanup_port():
     """Cleanup function to ensure port is released"""
     try:
-        for proc in psutil.process_iter(['pid', 'name', 'connections']):
+        for proc in psutil.process_iter(['pid', 'name']):
             try:
-                for conn in proc.connections():
-                    if conn.laddr.port == PORT and proc.pid != os.getpid():
-                        logger.info(f"Terminating process {proc.pid} using port {PORT}")
-                        proc.terminate()
-                        proc.wait(timeout=3)
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.TimeoutExpired):
-                pass
+                connections = proc.net_connections()
+                for conn in connections:
+                    if hasattr(conn, 'laddr') and hasattr(conn.laddr, 'port'):
+                        if conn.laddr.port == PORT and proc.pid != os.getpid():
+                            logger.info(f"Terminating process {proc.pid} using port {PORT}")
+                            try:
+                                # First try graceful termination
+                                proc.terminate()
+                                proc.wait(timeout=1)
+                            except (psutil.TimeoutExpired, psutil.NoSuchProcess):
+                                try:
+                                    # If termination fails, force kill
+                                    logger.warning(f"Force killing process {proc.pid}")
+                                    proc.kill()
+                                    time.sleep(1)  # Give the system time to release the port
+                                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                                    continue
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.Error):
+                continue
     except Exception as e:
         logger.error(f"Error during cleanup: {e}")
+
+def find_port_process():
+    """Find and log information about processes using our port"""
+    try:
+        for proc in psutil.process_iter(['pid', 'name']):
+            try:
+                connections = proc.net_connections()
+                for conn in connections:
+                    if hasattr(conn, 'laddr') and hasattr(conn.laddr, 'port'):
+                        if conn.laddr.port == PORT:
+                            logger.info(f"Found process using port {PORT}: PID={proc.pid}, Name={proc.name()}")
+                            return proc.pid
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.Error):
+                continue
+    except Exception as e:
+        logger.error(f"Error finding port process: {e}")
+    return None
 
 def check_system_status():
     """Check system status and port availability with retries"""
@@ -46,6 +75,13 @@ def check_system_status():
             logger.info(f"CPU Usage: {psutil.cpu_percent()}%")
             logger.info(f"Memory Usage: {psutil.virtual_memory().percent}%")
 
+            # First, find any process using our port
+            pid = find_port_process()
+            if pid:
+                logger.warning(f"Found process {pid} using port {PORT}, attempting to terminate...")
+                cleanup_port()
+                time.sleep(RETRY_DELAY)
+
             # Try to bind to the port
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 try:
@@ -54,12 +90,12 @@ def check_system_status():
                     return True
                 except socket.error as e:
                     if attempt < MAX_RETRIES - 1:
-                        logger.warning(f"Port {PORT} is in use, cleaning up and retrying in {RETRY_DELAY} seconds...")
-                        cleanup_port()
+                        logger.warning(f"Port {PORT} is still in use after cleanup, retrying in {RETRY_DELAY} seconds...")
                         time.sleep(RETRY_DELAY)
                     else:
                         logger.error(f"Port {PORT} is still in use after {MAX_RETRIES} attempts")
                         return False
+
         except Exception as e:
             logger.error(f"Error checking system status: {e}")
             if attempt < MAX_RETRIES - 1:
@@ -167,9 +203,13 @@ def health_check():
 
 if __name__ == '__main__':
     try:
-        logger.info("Starting minimal Flask application...")
+        logger.info("Starting Flask application on port %d...", PORT)
+        # Force cleanup before starting
+        cleanup_port()
+        time.sleep(2)  # Wait for port to be fully released
+
         if check_system_status():
-            app.run(host='0.0.0.0', port=PORT, debug=True)
+            app.run(host='0.0.0.0', port=PORT, debug=False)  # Disabled debug mode
         else:
             logger.error("System check failed, cannot start application")
             sys.exit(1)
