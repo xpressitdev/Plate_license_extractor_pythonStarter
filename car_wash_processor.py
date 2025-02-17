@@ -89,7 +89,7 @@ class CarWashDataProcessor:
         }
 
         # Filter out noise words and add valid brand mappings
-        noise_words = {'all new', 'new', 'the', 'type', 'series', 'all', 'car',
+        noise_words = {'all new', 'new', 'the', 'series', 'all', 'car',
                       'store', 'dealer', 'my', 'vs', 'better', 'than', 'on',
                       'track', 'drag', 'race', '*', '!', '.', '-'}
         for alias, brand in mapping_dict.items():
@@ -380,20 +380,83 @@ class CarWashDataProcessor:
         text = text.lower().strip()
         logger.debug(f"Finding model match for brand '{brand}' in text: '{text}'")
 
-        if brand.lower() == 'mercedes':
-            # Handle Mercedes-AMG model extraction
+        if brand.lower() == 'toyota':
+            # Toyota model patterns with variants
+            toyota_patterns = [
+                # Handle Fortuner variants with numeric engines and packages
+                (r'fortuner[\s-]*(?:vrz|grx|trd)?'  # Base model with main variants
+                 r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',  # Extended variants
+                 lambda m: 'fortuner vrz' if 'vrz' in m.group().lower() else 'fortuner'),
+
+                # Handle Innova variants including Kijang prefix
+                (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
+                 r'(?:[\s-]*(?:v|g|q|venturer|diesel|bensin|2\.[0|4]|trd))*',  # Engine and trim variants
+                 lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova'),
+
+                # Handle Avanza variants with Great/New prefixes
+                (r'(?:(?:great|all)[\s-]*)?(?:new[\s-]*)?avanza[\s-]*(?:veloz)?'  # Base with prefixes
+                 r'(?:[\s-]*(?:g|e|veloz|1\.[3|5]|at|mt))*',  # Transmission and engine variants
+                 lambda m: 'avanza veloz' if 'veloz' in m.group().lower() else 'avanza'),
+
+                # Handle Land Cruiser variants including Prado
+                (r'land[\s-]*cruiser[\s-]*(?:prado|vx|300)?'  # Base with main variants
+                 r'(?:[\s-]*(?:vx|gx|zx|prado|v6|v8))*',  # Additional trim and engine variants
+                 lambda m: 'land cruiser prado' if 'prado' in m.group().lower() else 'land cruiser'),
+
+                # Handle Alphard/Vellfire variants
+                (r'(?:alphard|vellfire)[\s-]*(?:zg|hybrid)?'  # Base with main variants
+                 r'(?:[\s-]*(?:hybrid|royal|executive|2\.[5|4]|3\.5))*',  # Engine and trim variants
+                 lambda m: m.group().split()[0].lower()),  # Return first word (alphard/vellfire)
+
+                # Handle Yaris variants including TRD
+                (r'yaris[\s-]*(?:trd|s|g|e)?'  # Base with main variants
+                 r'(?:[\s-]*(?:s|g|e|trd[\s-]*sportivo|heykers|1\.[5]|cvt))*',  # Extended variants
+                 lambda m: 'yaris'),
+
+                # Handle Camry variants with engine sizes
+                (r'camry[\s-]*(?:hybrid|v|g)?'  # Base with main variants
+                 r'(?:[\s-]*(?:hybrid|2\.5|3\.5|v6|luxury|g|v))*',  # Engine and trim variants
+                 lambda m: 'camry'),
+
+                # Handle Corolla variants including Altis
+                (r'corolla[\s-]*(?:altis|cross|hybrid)?'  # Base with main variants
+                 r'(?:[\s-]*(?:hybrid|g|v|1\.[8|6]|2\.0|cvt))*',  # Engine and transmission variants
+                 lambda m: 'corolla' if 'altis' not in m.group().lower() else 'altis')
+            ]
+
+            # Try each Toyota pattern
+            for pattern, formatter in toyota_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+        elif brand.lower() == 'mercedes':
+            # Mercedes-AMG model extraction with comprehensive patterns
             amg_patterns = [
-                # AMG models with class designation (C43, E53, etc.)
-                (r'(?:mercedes-)?amg\s+([cesgls])[-\s]*(\d{2,3})(?:\s+(?:4matic[\+]?|coupe|line|e\s*performance))*',
+                # AMG-specific models with flexible spacing and variants
+                (r'(?:mercedes[\s-]*)?amg[\s-]*([cesgls])[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base AMG pattern
+                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
+                 r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"{m.group(1).lower()}{m.group(2)}"),
 
-                # CLS models with AMG variants
-                (r'(?:mercedes-)?amg\s+cls[-\s]*(\d{2,3})(?:\s+(?:4matic[\+]?|line|e\s*performance))*',
+                # Standard Mercedes models with AMG/variant combinations
+                (r'(?:mercedes[\s-]*)?([cesgls])[\s-]*(\d{2,3})[e]?'  # Base model with optional 'e'
+                 r'(?:[\s-]*(?:amg|4matic[\s-]*[\+]?|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
+                 r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
+                 lambda m: f"{m.group(1).lower()}{m.group(2)}"),
+
+                # CLS-specific models with variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?cls[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base CLS pattern
+                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|amg|e[\s-]*performance))*'  # Optional suffixes
+                 r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"cls{m.group(1)}"),
 
-                # Standard class models with AMG suffix
-                (r'([cesgls])[-\s]*(\d{2,3})\s+(?:amg|s)(?:\s+(?:4matic[\+]?|line|e\s*performance))*',
-                 lambda m: f"{m.group(1).lower()}{m.group(2)}")
+                # GT models with specific variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?gt[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base GT pattern
+                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|e[\s-]*performance))*',  # Optional suffixes
+                 lambda m: f"gt{m.group(1)}")
             ]
 
             for pattern, formatter in amg_patterns:
@@ -404,25 +467,37 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'bmw':
-            # BMW model extraction patterns
+            # BMW model extraction with strict priority ordering
             bmw_patterns = [
-                # M Performance models (M340i, M440i)
-                (r'\bm?(\d{3})i\b(?!\s+gran\s*coupe)(?:\s+(?:x?drive|m\s*(?:sport|performance)))?',
+                # M Performance models with strict matching
+                (r'\bm[\s-]*(\d{3})i\b'  # M Performance pattern (e.g., M340i)
+                 r'(?:[\s-]*(?:x?drive|m[\s-]*sport|competition))*',  # Optional suffixes
                  lambda m: f"{m.group(1)}i"),
 
-                # Gran Coupe series designation
-                (r'\b(?:m)?(\d)(?:40|50)i?\s+gran\s*coupe',
-                 lambda m: f"{m.group(1)}-series"),
-
-                # M models (M3, M4, etc.)
-                (r'\bm(\d)\b(?:\s+(?:competition|cs|xdrive))?',
+                # Pure M models with variants
+                (r'\bm(\d)\b'  # M model pattern (e.g., M3, M4)
+                 r'(?:[\s-]*(?:competition|cs|x?drive))*',  # Optional suffixes
                  lambda m: f"m{m.group(1)}"),
 
-                # X models (X3, X5, etc.)
-                (r'\bx(\d)\b(?:\s+(?:x?drive|m?\s*(?:sport|performance)))?',
+                # Series models with Gran Coupe and variants
+                (r'\b(\d)[\s-]*series'  # Series pattern (e.g., 3-series)
+                 r'(?:[\s-]*(?:gran[\s-]*coupe|coupe))?'  # Optional body style
+                 r'(?:[\s-]*(?:x?drive|competition|m[\s-]*sport))*',  # Optional suffixes
+                 lambda m: f"{m.group(1)}-series"),
+
+                # Standard i models (prevent false matches with M Performance)
+                (r'\b(?<!m[\s-]*)(\d{3})i\b'  # Standard i pattern with negative lookbehind for 'M'
+                 r'(?:[\s-]*(?:x?drive|m[\s-]*sport|competition))*',  # Optional suffixes
+                 lambda m: f"{m.group(1)}i"),
+
+                # X models with clear distinction from xDrive
+                (r'\bx(\d)\b'  # X model pattern (e.g., X3, X5)
+                 r'(?:[\s-]*(?:m[\s-]*(?:sport|performance)|competition))*'  # Optional suffixes
+                 r'(?:[\s-]*x?drive)?',  # Optional xDrive
                  lambda m: f"x{m.group(1)}")
             ]
 
+            # Apply patterns in strict priority order
             for pattern, formatter in bmw_patterns:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
@@ -431,7 +506,7 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'haval':
-            # Handle Haval H-series with variants
+            # Haval H-series with variants
             h_series_pattern = re.compile(
                 r'h(\d)(?:\s+(?:gt|lux|ultra|premium|hybrid))?(?:\s+(?:ultra|lux))?',
                 re.IGNORECASE
@@ -443,9 +518,9 @@ class CarWashDataProcessor:
                     if model_lower.startswith(f"h{match.group(1)}") and model_lower in text:
                         return model_lower, 100
 
-            # Handle Jolion variants
+            # Jolion variants with BH3 pattern support
             jolion_pattern = re.compile(
-                r'(?:(?:bh[-\s]*3[-\s]*)?jolion|jolion(?:\s+bh[-\s]*3)?)'
+                r'(?:(?:bh[\s-]*3[\s-]*)?jolion|jolion(?:\s+bh[\s-]*3)?)'
                 r'(?:\s+(?:ultra|lux|s|premium))?',
                 re.IGNORECASE
             )
@@ -455,7 +530,6 @@ class CarWashDataProcessor:
                     model_lower = model.lower()
                     if 'jolion' in model_lower and model_lower in text:
                         return model_lower, 100
-                # Return base Jolion if no specific variant matched
                 if 'jolion' in [m.lower() for m in models]:
                     return 'jolion', 100
 
@@ -465,7 +539,7 @@ class CarWashDataProcessor:
             if re.search(model_pattern, text):
                 return model.lower(), 100
 
-        # Use token set ratio for fuzzy matching as last resort
+        # Fuzzy matching as last resort
         best_match = process.extractOne(
             text,
             [m.lower() for m in models],
