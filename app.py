@@ -1,3 +1,4 @@
+import traceback
 from flask import Flask, render_template, request, send_file, flash, redirect, url_for, jsonify
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -6,9 +7,13 @@ import os
 from datetime import datetime
 import logging
 import threading
+import socket
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
+# Configure logging with more detail
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s'
+)
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
@@ -29,7 +34,7 @@ try:
     os.remove(test_file)
     logger.info(f"Upload folder {app.config['UPLOAD_FOLDER']} is writable")
 except Exception as e:
-    logger.error(f"Upload folder error: {str(e)}")
+    logger.error(f"Upload folder error: {str(e)}", exc_info=True)
 
 # Setup Flask-Login
 login_manager = LoginManager()
@@ -112,7 +117,7 @@ def process_file_async(input_path, output_path, task_id):
         processing_progress[task_id] = {'status': 'completed', 'progress': 100}
 
     except Exception as e:
-        logger.error(f"Error in async processing for task {task_id}: {str(e)}")
+        logger.error(f"Error in async processing for task {task_id}: {str(e)}", exc_info=True)
         processing_progress[task_id] = {'status': 'error', 'message': str(e)}
 
 @app.route('/progress/<task_id>')
@@ -173,7 +178,7 @@ def upload_file():
         return jsonify({'task_id': task_id, 'status': 'processing'})
 
     except Exception as e:
-        logger.error(f"Error processing file: {str(e)}")
+        logger.error(f"Error processing file: {str(e)}", exc_info=True)
         flash('Error processing file: Please try again')
         return redirect(url_for('index'))
 
@@ -201,9 +206,45 @@ def download_file(task_id):
         return response
 
     except Exception as e:
-        logger.error(f"Error downloading file: {str(e)}")
+        logger.error(f"Error downloading file: {str(e)}", exc_info=True)
         flash('Error downloading file')
         return redirect(url_for('index'))
 
+def find_available_port(start_port, max_attempts=3):
+    """Try to find an available port starting from start_port"""
+    for port in range(start_port, start_port + max_attempts):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(('0.0.0.0', port))
+                logger.info(f"Found available port: {port}")
+                return port
+            except socket.error as e:
+                logger.warning(f"Port {port} is not available: {str(e)}")
+    return None
+
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=3001, debug=True)
+    try:
+        # Ensure upload folder exists
+        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+        # Get port from environment variable or use default
+        preferred_port = int(os.environ.get('PORT', 3003))
+
+        # Try to find an available port
+        port = find_available_port(preferred_port)
+
+        if port is None:
+            logger.error("Could not find an available port. Please ensure no other processes are using ports in range.")
+            raise RuntimeError("No available ports found")
+
+        logger.info(f"Starting Flask application on port {port}...")
+        app.run(
+            host='0.0.0.0',  # Bind to all interfaces
+            port=port,
+            debug=True,
+            use_reloader=False  # Disable reloader to avoid conflicts
+        )
+    except Exception as e:
+        logger.error(f"Failed to start the application: {str(e)}", exc_info=True)
+        traceback.print_exc()  # Print full traceback
+        raise

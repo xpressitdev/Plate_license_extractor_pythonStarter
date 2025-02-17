@@ -1,4 +1,4 @@
-modules = ["python-3.11"]
+modules = ["python-3.11", "python3"]
 
 [nix]
 channel = "stable-24_05"
@@ -33,10 +33,6 @@ args = "Car Wash Processor"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Web App"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Test Brand Detection"
 
 [[workflows.workflow.tasks]]
@@ -62,6 +58,10 @@ args = "Test Toyota Models"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Toyota Model Tests"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Web App"
 
 [[workflows.workflow]]
 name = "Car Wash Data Processor"
@@ -132,21 +132,6 @@ task = "packager.installForAll"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python car_wash_processor.py"
-
-[[workflows.workflow]]
-name = "Web App"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python app.py"
-waitForPort = 3000
 
 [[workflows.workflow]]
 name = "Test Brand Detection"
@@ -246,6 +231,21 @@ task = "packager.installForAll"
 task = "shell.exec"
 args = "python test_toyota_model_variants.py"
 
+[[workflows.workflow]]
+name = "Web App"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python app.py"
+waitForPort = 3004
+
 [deployment]
 run = ["sh", "-c", "python car_wash_processor.py"]
 
@@ -256,3 +256,15 @@ externalPort = 80
 [[ports]]
 localPort = 3001
 externalPort = 3001
+
+[[ports]]
+localPort = 3002
+externalPort = 3002
+
+[[ports]]
+localPort = 3003
+externalPort = 3003
+
+[[ports]]
+localPort = 3004
+externalPort = 3000
