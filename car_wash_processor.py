@@ -98,7 +98,7 @@ class CarWashDataProcessor:
                 self.brand_mapping[alias] = brand
 
     def read_excel(self, file_path):
-        """Read Excel file with simplified error handling."""
+        """Read Excel file with enhanced error handling and logging."""
         try:
             if not os.path.exists(file_path):
                 logger.error(f"File not found: {file_path}")
@@ -629,8 +629,9 @@ class CarWashDataProcessor:
 
         try:
             if 'Item Notes' not in self.df.columns:
-                logger.error("Column 'Item Notes' not found in the Excel file")
-                logger.info(f"Available columns: {', '.join(self.df.columns)}")
+                available_columns = ', '.join(self.df.columns) if hasattr(self.df, 'columns') else 'No columns found'
+                error_msg = f"Column 'Item Notes' not found in the Excel file. Available columns: {available_columns}"
+                logger.error(error_msg)
                 return False
 
             # Create new columns for extracted data with empty strings as default
@@ -654,17 +655,25 @@ class CarWashDataProcessor:
 
                 notes = row.get('Item Notes', '')
 
+                # Log the content of each row for debugging
+                logger.debug(f"Processing row {idx}: notes = {notes}")
+
                 # Extract information
                 if pd.isna(notes) or not isinstance(notes, str):
+                    logger.warning(f"Invalid notes in row {idx}: {notes}")
                     continue  # Keep default empty string values
 
-                license_plate = self.extract_license_plate(notes)
-                brand, model = self.extract_brand_model(notes)
+                try:
+                    license_plate = self.extract_license_plate(notes)
+                    brand, model = self.extract_brand_model(notes)
 
-                # Update DataFrame
-                self.df.at[idx, 'Extracted_License_Plate'] = license_plate
-                self.df.at[idx, 'Extracted_Brand'] = brand
-                self.df.at[idx, 'Extracted_Model'] = model
+                    # Update DataFrame
+                    self.df.at[idx, 'Extracted_License_Plate'] = license_plate
+                    self.df.at[idx, 'Extracted_Brand'] = brand
+                    self.df.at[idx, 'Extracted_Model'] = model
+                except Exception as e:
+                    logger.error(f"Error processing row {idx}: {str(e)}")
+                    continue
 
             # Final progress update
             if progress_callback:
@@ -678,7 +687,7 @@ class CarWashDataProcessor:
             return True
 
         except Exception as e:
-            logger.error(f"Error processing notes: {str(e)}")
+            logger.error(f"Error processing notes: {str(e)}", exc_info=True)
             return False
 
     def save_processed_data(self, output_path=None):
