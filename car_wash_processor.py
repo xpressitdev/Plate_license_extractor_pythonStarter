@@ -348,8 +348,6 @@ class CarWashDataProcessor:
             'avanza': 'toyota',
             'innova': 'toyota',
             'fortuner': 'toyota',
-            'hilux': 'toyota',  # Added Hilux
-            'vellfire': 'toyota',  # Added Vellfire
             'jazz': 'honda',
             'civic': 'honda',
             'vitara': 'suzuki',
@@ -366,7 +364,14 @@ class CarWashDataProcessor:
             '330i': 'bmw',
             'x5': 'bmw',
             'defender': 'land rover',
-            'amg': 'mercedes'
+            'amg': 'mercedes',
+            'carnival': 'kia',  # Added for Kia Carnival detection
+            'hilux': 'toyota',  # Added Hilux
+            'vellfire': 'toyota',  # Added Vellfire
+            'wrangler': 'jeep',  # Added for Jeep Wrangler detection
+            'gladiator': 'jeep',  # Added for Jeep Gladiator detection
+            'cherokee': 'jeep'  # Added for Jeep Cherokee detection
+
         }
 
         # Check each word in the text for model indicators after removing noise
@@ -407,6 +412,14 @@ class CarWashDataProcessor:
                           else 'hilux d-cab' if any(x in m.group().lower() for x in ['d-cab', 'double', 'dcab'])
                           else 'hilux')),
 
+                # Handle Vellfire variants with comprehensive pattern matching
+                (r'vellfire(?:[\s-]*(?:royal[\s-]*lounge|golden[\s-]*eyes|executive[\s-]*lounge|zg))?'  # Base with variants
+                 r'(?:[\s-]*(?:2\.[5|4]|3\.5|hybrid|royal|executive))*',  # Extended variants
+                 lambda m: ('vellfire royal lounge' if 'royal' in m.group().lower()
+                          else 'vellfire golden eyes' if 'golden' in m.group().lower()
+                          else 'vellfire zg' if 'zg' in m.group().lower()
+                          else 'vellfire')),
+
                 # Existing Fortuner pattern with VRZ detection
                 (r'fortuner(?:[\s-]*vrz)?'  # Base model with optional VRZ
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',
@@ -416,11 +429,65 @@ class CarWashDataProcessor:
                 # Handle Innova variants including Kijang prefix
                 (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
                  r'(?:[\s-]*(?:v|g|q|venturer|diesel|bensin|2\.[0|4]|trd))*',  # Engine and trim variants
-                 lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova'),
+                 lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova')
             ]
 
             # Try each Toyota pattern
             for pattern, formatter in toyota_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+        elif brand.lower() == 'kia':
+            # For Kia Carnival, capture specific variants
+            carnival_pattern = (
+                r'carnival(?:[\s-]*(?:grand[\s-]*limousine|hi[\s-]*limousine|premium|prestige|platinum|signature|executive|royale|vip))?'
+                r'(?:[\s-]*(?:7[\s-]*seater|11[\s-]*seater|diesel|hybrid))*'
+            )
+
+            match = re.search(carnival_pattern, text, re.IGNORECASE)
+            if match:
+                full_match = match.group().lower()
+                if 'grand limousine' in full_match:
+                    return 'carnival grand limousine', 100
+                elif 'premium' in full_match:
+                    return 'carnival premium', 100
+                elif 'prestige' in full_match:
+                    return 'carnival prestige', 100
+                elif 'hi-limousine' in full_match or 'hi limousine' in full_match:
+                    return 'carnival hi-limousine', 100
+                return 'carnival', 100
+
+        elif brand.lower() == 'jeep':
+            # Jeep model patterns with variants
+            jeep_patterns = [
+                # Wrangler variants with comprehensive matching
+                (r'(?:jeep[\s-]*)?wrangler(?:[\s-]*(?:unlimited|rubicon|sahara|sport|moab|jk|jl))?'  # Base model with variants
+                 r'(?:[\s-]*(?:unlimited|rubicon|sahara|sport|4xe|392|2[\s-]*door|4[\s-]*door))*',  # Additional variants
+                 lambda m: (
+                     'wrangler rubicon' if 'rubicon' in m.group().lower() else
+                     'wrangler unlimited' if 'unlimited' in m.group().lower() else
+                     'wrangler sahara' if 'sahara' in m.group().lower() else
+                     'wrangler sport' if 'sport' in m.group().lower() else
+                     'wrangler'
+                 )),
+
+                # Grand Cherokee variants
+                (r'(?:grand[\s-]*)?cherokee(?:[\s-]*(?:l|summit|limited|trackhawk))?',
+                 lambda m: 'grand cherokee' if 'grand' in m.group().lower() else 'cherokee'),
+
+                # Gladiator variants
+                (r'gladiator(?:[\s-]*(?:rubicon|sport|mojave|overland))?',
+                 lambda m: (
+                     'gladiator rubicon' if 'rubicon' in m.group().lower() else
+                     'gladiator sport' if 'sport' in m.group().lower() else
+                     'gladiator'
+                 ))
+            ]
+
+            for pattern, formatter in jeep_patterns:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
                     model_text = formatter(match)
@@ -578,7 +645,7 @@ class CarWashDataProcessor:
             return False
 
     def save_processed_data(self, output_path=None):
-        """Save processed datato anew Excel file."""
+        """Save processed data to a new Excel file."""
         if self.df is None:
             logger.error("No data to save. Please process data first.")
             return False
