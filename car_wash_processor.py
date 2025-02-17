@@ -386,7 +386,7 @@ class CarWashDataProcessor:
                 # Handle Fortuner variants with numeric engines and packages
                 (r'fortuner[\s-]*(?:vrz|grx|trd)?'  # Base model with main variants
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',  # Extended variants
-                 lambda m: 'fortuner vrz' if 'vrz' in m.group().lower() else 'fortuner'),
+                 lambda m: 'fortuner vrz' if re.search(r'vrz', m.group(), re.IGNORECASE) else 'fortuner'),
 
                 # Handle Innova variants including Kijang prefix
                 (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
@@ -395,7 +395,7 @@ class CarWashDataProcessor:
 
                 # Handle Avanza variants with Great/New prefixes
                 (r'(?:(?:great|all)[\s-]*)?(?:new[\s-]*)?avanza[\s-]*(?:veloz)?'  # Base with prefixes
-                 r'(?:[\s-]*(?:g|e|veloz|1\.[3|5]|at|mt))*',  # Transmission and engine variants
+                 r'(?:[\s-]*(?:g|e|veloz|1\.[3|5]|at|mt|cvt|tss))*',  # Transmission and engine variants
                  lambda m: 'avanza veloz' if 'veloz' in m.group().lower() else 'avanza'),
 
                 # Handle Land Cruiser variants including Prado
@@ -403,7 +403,7 @@ class CarWashDataProcessor:
                  r'(?:[\s-]*(?:vx|gx|zx|prado|v6|v8))*',  # Additional trim and engine variants
                  lambda m: 'land cruiser prado' if 'prado' in m.group().lower() else 'land cruiser'),
 
-                # Handle Alphard/Vellfire variants
+                # Handle Alphard/Vellfire variants with engine sizes
                 (r'(?:alphard|vellfire)[\s-]*(?:zg|hybrid)?'  # Base with main variants
                  r'(?:[\s-]*(?:hybrid|royal|executive|2\.[5|4]|3\.5))*',  # Engine and trim variants
                  lambda m: m.group().split()[0].lower()),  # Return first word (alphard/vellfire)
@@ -415,7 +415,7 @@ class CarWashDataProcessor:
 
                 # Handle Camry variants with engine sizes
                 (r'camry[\s-]*(?:hybrid|v|g)?'  # Base with main variants
-                 r'(?:[\s-]*(?:hybrid|2\.5|3\.5|v6|luxury|g|v))*',  # Engine and trim variants
+                 r'(?:[\s-]*(?:hybrid|2\.5|3\.5|v6|luxury|g|v|premium))*',  # Engine and trim variants
                  lambda m: 'camry'),
 
                 # Handle Corolla variants including Altis
@@ -436,13 +436,7 @@ class CarWashDataProcessor:
             # Mercedes-AMG model extraction with comprehensive patterns
             amg_patterns = [
                 # AMG-specific models with flexible spacing and variants
-                (r'(?:mercedes[\s-]*)?amg[\s-]*([cesgls])[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base AMG pattern
-                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
-                 r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
-                 lambda m: f"{m.group(1).lower()}{m.group(2)}"),
-
-                # Standard Mercedes models with AMG/variant combinations
-                (r'(?:mercedes[\s-]*)?([cesgls])[\s-]*(\d{2,3})[e]?'  # Base model with optional 'e'
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?([cesgls])[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base pattern
                  r'(?:[\s-]*(?:amg|4matic[\s-]*[\+]?|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
                  r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"{m.group(1).lower()}{m.group(2)}"),
@@ -453,18 +447,31 @@ class CarWashDataProcessor:
                  r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"cls{m.group(1)}"),
 
-                # GT models with specific variants
+                # GT models with variants (including S variants)
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?gt[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base GT pattern
                  r'(?:[\s-]*(?:4matic[\s-]*[\+]?|e[\s-]*performance))*',  # Optional suffixes
-                 lambda m: f"gt{m.group(1)}")
+                 lambda m: f"gt{m.group(1)}"),
+
+                # Special case for AMG 43/53/63/65 models
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?([cesgls])[\s-]*(?:43|53|63|65)'  # AMG specific numbers
+                 r'(?:[\s-]*(?:s|4matic[\s-]*[\+]?|amg|coupe|e[\s-]*performance))*',  # Optional variants
+                 lambda m: f"{m.group(1).lower()}{'43' if '43' in m.group(0) else '53' if '53' in m.group(0) else '63' if '63' in m.group(0) else '65'}")
             ]
 
+            # Try each Mercedes pattern in order
             for pattern, formatter in amg_patterns:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
-                    model_text = formatter(match).lower()
-                    if model_text in [m.lower() for m in models]:
-                        return model_text, 100
+                    model_text = formatter(match)
+                    if model_text in models:
+                        return model_text.lower(), 100
+
+            # Try direct model number matching as fallback
+            direct_model_match = re.search(r'([cesgls])[- ]?(\d{2,3})(?:[ei])?(?:[\s-]*amg)?', text, re.IGNORECASE)
+            if direct_model_match:
+                model_text = f"{direct_model_match.group(1).lower()}{direct_model_match.group(2)}"
+                if model_text in models:
+                    return model_text.lower(), 100
 
         elif brand.lower() == 'bmw':
             # BMW model extraction with strict priority ordering
@@ -605,6 +612,12 @@ class CarWashDataProcessor:
         # Look for model
         model, model_score = self.find_best_model_match(text_without_brand, brand)
         logger.info(f"Model detection: {model} with score {model_score}")
+        logger.debug(f"Text after brand removal: '{text_without_brand}'")
+
+        if model:
+            logger.info(f"Successfully extracted - Brand: {brand}, Model: {model}")
+        else:
+            logger.warning(f"Could not extract model from text: '{text_without_brand}'")
 
         return brand, model if model else ""
 
@@ -669,7 +682,7 @@ class CarWashDataProcessor:
             return False
 
     def save_processed_data(self, output_path=None):
-        """Save processed data to a new Excel file."""
+        """Save processed data to anew Excel file."""
         if self.df is None:
             logger.error("No data to save. Please process data first.")
             return False
@@ -693,7 +706,6 @@ def main():
     try:
         input_file = "sample_car_wash_data.xlsx"  # Changed to use our sample file
         logger.info(f"Attempting to read file: {input_file}")
-
         if not processor.read_excel(input_file):
             logger.error("Failed to read input file. Exiting.")
             return
