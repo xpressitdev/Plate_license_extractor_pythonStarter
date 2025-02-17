@@ -331,18 +331,7 @@ class CarWashDataProcessor:
         for pattern in LICENSE_PLATE_PATTERNS:
             text = re.sub(pattern, '', text)
 
-        # Special handling for alphanumeric models (e.g., C200, 320i)
-        alpha_num_patterns = [
-            (r'(?<![a-z0-9])c[- ]?(\d{3})(?![0-9])', 'mercedes'),  # C200, C-200, C 200
-            (r'(?<![a-z0-9])(\d{3})i?[- ]?(m|sport)(?![0-9])', 'bmw'),  # 320i, 320i M, 320 Sport
-            (r'(?<![a-z0-9])x[- ]?(\d)(?![0-9])', 'bmw')  # X5, X-5, X 5
-        ]
-
-        for pattern, brand in alpha_num_patterns:
-            if re.search(pattern, text):
-                return brand, 100
-
-        # Handle unique model indicators
+        # Update the unique_model_indicators dictionary
         unique_model_indicators = {
             'xenia': 'daihatsu',
             'avanza': 'toyota',
@@ -355,6 +344,10 @@ class CarWashDataProcessor:
             'xtrail': 'nissan',
             'x-trail': 'nissan',
             'livina': 'nissan',
+            'serena': 'nissan',     # Added Serena
+            'terra': 'nissan',      # Added Terra
+            'kicks': 'nissan',      # Added Kicks
+            'note': 'nissan',       # Added Note
             'myvi': 'perodua',
             'axia': 'perodua',
             'c200': 'mercedes',
@@ -365,28 +358,31 @@ class CarWashDataProcessor:
             'x5': 'bmw',
             'defender': 'land rover',
             'amg': 'mercedes',
-            'carnival': 'kia',  # Added for Kia Carnival detection
-            'hilux': 'toyota',  # Added Hilux
-            'vellfire': 'toyota',  # Added Vellfire
-            'wrangler': 'jeep',  # Added for Jeep Wrangler detection
-            'gladiator': 'jeep',  # Added for Jeep Gladiator detection
-            'cherokee': 'jeep'  # Added for Jeep Cherokee detection
-
+            'carnival': 'kia',
+            'hilux': 'toyota',
+            'vellfire': 'toyota',
+            'xpander': 'mitsubishi',   # Added Mitsubishi models
+            'pajero': 'mitsubishi',
+            'outlander': 'mitsubishi',
+            'eclipse': 'mitsubishi',
+            'triton': 'mitsubishi',
+            'h1': 'hyundai',
+            'h-1': 'hyundai',
+            'starex': 'hyundai',  # H1 Starex variant
+            'tucson': 'hyundai',
+            'santa': 'hyundai',   # For Santa Fe
+            'creta': 'hyundai',
+            'palisade': 'hyundai',
+            'accent': 'hyundai',
+            'elantra': 'hyundai',
+            'kona': 'hyundai',
+            'ioniq': 'hyundai',
         }
 
-        # Check each word in the text for model indicators after removing noise
-        words = text.split()
-        clean_words = []
-        for word in words:
-            # Remove common suffixes and prefixes
-            word = re.sub(r'^(the|new|all|type|series|model)\s*', '', word)
-            word = re.sub(r'\s*(car|type|model)$', '', word)
-            if word:
-                clean_words.append(word)
-
-        for word in clean_words:
-            if word in unique_model_indicators:
-                return unique_model_indicators[word], 100
+        # Check each word in the text for model indicators
+        for pattern, brand in unique_model_indicators.items():
+            if pattern in text:
+                return brand, 100
 
         return None, -1
 
@@ -424,12 +420,29 @@ class CarWashDataProcessor:
                 (r'fortuner(?:[\s-]*vrz)?'  # Base model with optional VRZ
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',
                  lambda m: 'fortuner vrz' if re.search(r'vrz', m.group(), re.IGNORECASE) or \
-                             re.search(r'vrz', text, re.IGNORECASE) else 'fortuner'),
+                          re.search(r'vrz', text, re.IGNORECASE) else 'fortuner'),
 
                 # Handle Innova variants including Kijang prefix
                 (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
                  r'(?:[\s-]*(?:v|g|q|venturer|diesel|bensin|2\.[0|4]|trd))*',  # Engine and trim variants
-                 lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova')
+                 lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova'),
+
+                # New patterns for Vios, Corolla, and Alphard
+                (r'vios(?:[\s-]*(?:g|e|trd|new))?'
+                 r'(?:[\s-]*(?:1\.[5|3]|cvt|mt|at|automatic|manual))*',
+                 lambda m: 'vios'),
+
+                (r'corolla(?:[\s-]*(?:altis|cross|hybrid))?'
+                 r'(?:[\s-]*(?:1\.[8|6]|2\.0|hybrid|g|v|premium|luxury))*',
+                 lambda m: ('corolla cross' if 'cross' in m.group().lower()
+                          else 'corolla altis' if 'altis' in m.group().lower()
+                          else 'corolla')),
+
+                (r'alphard(?:[\s-]*(?:royal[\s-]*lounge|executive[\s-]*lounge|luxury|hybrid|g|x))?'
+                 r'(?:[\s-]*(?:2\.[5|4]|3\.5|hybrid|royal|executive))*',
+                 lambda m: ('alphard royal lounge' if 'royal' in m.group().lower()
+                          else 'alphard executive lounge' if 'executive' in m.group().lower()
+                          else 'alphard'))
             ]
 
             # Try each Toyota pattern
@@ -480,62 +493,219 @@ class CarWashDataProcessor:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
                     model_text = formatter(match)
+                    logger.info(f"Matched Jeep pattern: {pattern} -> {model_text}")
                     if model_text in [m.lower() for m in models]:
                         return model_text, 100
 
-        elif brand.lower() == 'mazda':
-            # Mazda model patterns with comprehensive variant matching
-            mazda_patterns = [
-                # BT-50 variants with improved pattern matching - placed first for priority
-                (r'(?:mazda\s+)?(?:bt[-\s]*50|bt50)(?:[\s-]*(?:thunder|pro|gt|xtr|xls|xt))?(?:\s+|$)',
-                 lambda m: 'bt-50'),
+        elif brand.lower() == 'mercedes':
+            # Mercedes-AMG patterns with comprehensive variant matching
+            mercedes_patterns = [
+                # C-Class AMG variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?c[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+|e[\s-]*performance))*',
+                 lambda m: f"c{m.group(1)}"),
 
-                # Number series (2,3,6) with or without space and model variants
-                (r'mazda[\s-]*([236])(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature))?'
-                 r'(?:[\s-]*(?:sedan|hatch|hatchback|gt|premium|luxury))*',
-                 lambda m: f"mazda{m.group(1)}"),
+                # E-Class AMG variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?e[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+|e[\s-]*performance))*',
+                 lambda m: f"e{m.group(1)}"),
 
-                # Number series without brand prefix
-                (r'(?:^|\s)([236])(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature))?'
-                 r'(?:[\s-]*(?:sedan|hatch|hatchback|gt|premium|luxury))*',
-                 lambda m: f"mazda{m.group(1)}"),
+                # GT AMG variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?gt(?:[\s-]*(?:\d{2,3}|s|r|\+|black[\s-]*series))*',
+                 lambda m: 'gt'),
 
-                # CX series with comprehensive trim levels
-                (r'(?:cx[\s-]*(?:3|30|5|50|8|9|90))(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature|gt|carbon))*',
-                 lambda m: f"cx-{re.search(r'(?:3|30|5|50|8|9|90)', m.group()).group()}"
-                            .replace('30', '3').replace('50', '5')
-                            .replace('90', '9')),
-
-                # MX-5 variants including Miata
-                (r'(?:mx[\s-]*5|miata)(?:[\s-]*(?:sport|club|grand[\s-]*touring|rf))?',
-                 lambda m: 'mx-5')
+                # CLS AMG variants
+                (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?cls[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+))*',
+                 lambda m: f"cls{m.group(1)}")
             ]
 
-            # Normalize text: ensure spaces between words and remove double spaces
-            text = re.sub(r'([a-zA-Z])([A-Z])', r'\1 \2', text)
-            text = re.sub(r'\s+', ' ', text).strip()
-
-            # Try each pattern on the normalized text
-            for pattern, formatter in mazda_patterns:
+            # Try each Mercedes pattern
+            for pattern, formatter in mercedes_patterns:
                 match = re.search(pattern, text, re.IGNORECASE)
                 if match:
                     model_text = formatter(match)
+                    logger.info(f"Matched Mercedes pattern: {pattern} -> {model_text}")
                     if model_text in [m.lower() for m in models]:
                         return model_text, 100
 
-            # Try with brand-removed text, ensuring proper spacing
-            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
-            text_without_brand = ' ' + re.sub(r'\s+', ' ', text_without_brand).strip() + ' '
+        elif brand.lower() == 'bmw':
+            # BMW patterns with comprehensive variant matching
+            bmw_patterns = [
+                # Number series with or without 'i' suffix
+                (r'(?:bmw[\s-]*)?([234578])[\s-]*series(?:[\s-]*(?:gran[\s-]*coupe|coupe|sedan|touring))*',
+                 lambda m: f"{m.group(1)}-series"),
 
-            # Check patterns again on brand-removed text
-            for pattern, formatter in mazda_patterns:
+                # i Series variants (e.g., 320i, 330i)
+                (r'(?:bmw[\s-]*)?(\d{3})i?(?:[\s-]*(?:m[\s-]*sport|xdrive|gran[\s-]*coupe))*',
+                 lambda m: f"{m.group(1)}i"),
+
+                # M Series variants
+                (r'(?:bmw[\s-]*)?m([234578])(?:[\s-]*(?:competition|cs|csl|xdrive))*',
+                 lambda m: f"m{m.group(1)}"),
+
+                # X Series variants
+                (r'(?:bmw[\s-]*)?x([1-7])(?:[\s-]*(?:m|drive|xdrive|\d{2}i|competition))*',
+                 lambda m: f"x{m.group(1)}")
+            ]
+
+            # Try each BMW pattern
+            for pattern, formatter in bmw_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    logger.info(f"Matched BMW pattern: {pattern} -> {model_text}")
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+        elif brand.lower() == 'nissan':
+            # Nissan model patterns with simplified variant matching
+            nissan_patterns = [
+                # X-Trail variants with simplified pattern
+                (r'\b(?:x[\s-]*trail|xtrail)\b',
+                 lambda m: 'x-trail'),
+
+                # Livina variants with simplified pattern
+                (r'\b(?:grand[\s-]*)?livina\b',
+                 lambda m: 'livina'),
+
+                # Serena variants with simplified pattern
+                (r'\b(?:serena)\b',
+                 lambda m: 'serena'),
+
+                # Terra variants with simplified pattern
+                (r'\b(?:terra)\b',
+                 lambda m: 'terra'),
+
+                # Kicks variants with simplified pattern
+                (r'\b(?:kicks)\b',
+                 lambda m: 'kicks'),
+
+                # Note/Note Aura variants with simplified pattern
+                (r'\b(?:note)\b',
+                 lambda m: 'note')
+            ]
+
+            # First try without the brand name
+            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            text_without_brand = re.sub(r'\s+', ' ', text_without_brand).strip()
+
+            for pattern, formatter in nissan_patterns:
                 match = re.search(pattern, text_without_brand, re.IGNORECASE)
                 if match:
                     model_text = formatter(match)
-                    if model_text in [m.lower() for m in models]:
-                        return model_text, 100
+                    logger.info(f"Matched Nissan pattern (without brand): {pattern} -> {model_text}")
+                    return model_text, 100
 
-            return None, -1
+            # If no match found, try with the original text
+            for pattern, formatter in nissan_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    logger.info(f"Matched Nissan pattern: {pattern} -> {model_text}")
+                    return model_text, 100
+
+            # Try exact matches with word boundaries
+            for model in sorted(models, key=len, reverse=True):
+                model_pattern = r'\b' + re.escape(model.lower()) + r'\b'
+                if re.search(model_pattern, text_without_brand, re.IGNORECASE):
+                    return model.lower(), 100
+
+        elif brand.lower() == 'mitsubishi':
+            # Mitsubishi model patterns with simplified variant matching
+            mitsubishi_patterns = [
+                # Xpander variants with simplified pattern
+                (r'\b(?:xpander|all[\s-]*new[\s-]*xpander)\b',
+                 lambda m: 'xpander'),
+
+                # Pajero variants with simplified pattern
+                (r'\b(?:pajero(?:[\s-]*sport)?)\b',
+                 lambda m: 'pajero sport' if 'sport' in m.group().lower() else 'pajero'),
+
+                # Outlander variants with simplified pattern
+                (r'\b(?:outlander)\b',
+                 lambda m: 'outlander'),
+
+                # Eclipse Cross variants with simplified pattern
+                (r'\b(?:eclipse[\s-]*cross)\b',
+                 lambda m: 'eclipse cross'),
+
+                # Triton variants with simplified pattern
+                (r'\b(?:triton)\b',
+                 lambda m: 'triton')
+            ]
+
+            # First try without the brand name
+            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            text_without_brand = re.sub(r'\s+', ' ', text_without_brand).strip()
+
+            # Try each pattern on both the brand-removed text and original text
+            for test_text in [text_without_brand, text]:
+                for pattern, formatter in mitsubishi_patterns:
+                    match = re.search(pattern, test_text, re.IGNORECASE)
+                    if match:
+                        model_text = formatter(match)
+                        logger.info(f"Matched Mitsubishi pattern: {pattern} -> {model_text}")
+                        if model_text in [m.lower() for m in models]:
+                            return model_text, 100
+
+            # Try exact matches with word boundaries
+            for model in sorted(models, key=len, reverse=True):
+                model_pattern = r'\b' + re.escape(model.lower()) + r'\b'
+                if re.search(model_pattern, text_without_brand, re.IGNORECASE):
+                    return model.lower(), 100
+
+        elif brand.lower() == 'hyundai':
+            # Hyundai model patterns with comprehensive variant matching
+            hyundai_patterns = [
+                # H1/Starex variants with comprehensive pattern matching
+                (r'\b(?:h[\s-]*1|h[\s-]*one|h-1|starex)\b'
+                 r'(?:[\s-]*(?:royale?|deluxe|crdi|cargo|passenger|van|minibus))*',
+                 lambda m: 'h1'),  # Standardize all H1/Starex variants to 'h1'
+
+                # Santa Fe variants with simplified pattern
+                (r'\b(?:santa[\s-]*fe)\b'
+                 r'(?:[\s-]*(?:limited|gls|sport|premium|ultimate|calligraphy))*',
+                 lambda m: 'santa fe'),
+
+                # Tucson variants with simplified pattern
+                (r'\b(?:tucson)\b'
+                 r'(?:[\s-]*(?:n[\s-]*line|limited|sport|ultimate|hybrid))*',
+                 lambda m: 'tucson'),
+
+                # Palisade variants with simplified pattern
+                (r'\b(?:palisade)\b'
+                 r'(?:[\s-]*(?:calligraphy|limited|ultimate|luxury|essential))*',
+                 lambda m: 'palisade'),
+
+                # Accent variants with simplified pattern
+                (r'\b(?:accent)\b'
+                 r'(?:[\s-]*(?:gls|limited|se|sel|sport))*',
+                 lambda m: 'accent'),
+
+                # Elantra variants with simplified pattern
+                (r'\b(?:elantra)\b'
+                 r'(?:[\s-]*(?:n[\s-]*line|limited|sport|hybrid))*',
+                 lambda m: 'elantra')
+            ]
+
+            # First try without the brand name
+            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            text_without_brand = re.sub(r'\s+', ' ', text_without_brand).strip()
+
+            # Try each pattern on both the brand-removed text and original text
+            for test_text in [text_without_brand, text]:
+                for pattern, formatter in hyundai_patterns:
+                    match = re.search(pattern, test_text, re.IGNORECASE)
+                    if match:
+                        model_text = formatter(match)
+                        logger.info(f"Matched Hyundai pattern: {pattern} -> {model_text}")
+                        if model_text in [m.lower() for m in models]:
+                            return model_text, 100
+
+            # Try exact matches with word boundaries
+            for model in sorted(models, key=len, reverse=True):
+                model_pattern = r'\b' + re.escape(model.lower()) + r'\b'
+                if re.search(model_pattern, text_without_brand, re.IGNORECASE):
+                    return model.lower(), 100
+
 
         # Try exact matches first with word boundaries
         for model in sorted(models, key=len, reverse=True):
@@ -569,7 +739,7 @@ class CarWashDataProcessor:
 
         # Remove common prefixes/labels while preserving the actual content
         text = re.sub(r'^(CUSTOMER:|CAR:|ID:|PLATE:)\s*', '', text)
-        # Handle special characters between letters (preserve word structure)
+                # Handle special characters between letters (preserve word structure)
         text = re.sub(r'([A-Z])[*!@#$%^&+=]([A-Z])', r'\1\2', text)
         text = re.sub(r'\s+', ' ', text).strip()
 

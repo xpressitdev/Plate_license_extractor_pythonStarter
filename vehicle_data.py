@@ -10,7 +10,12 @@ VEHICLE_BRANDS = {
         'land cruiser prado', 'prado vx', 'vellfire zg', 'alphard vellfire',
         'fortuner', 'hilux', 'hilux revo', 'hilux d-cab', 'hilux double cabin',
         'vellfire royal lounge', 'vellfire golden eyes', 'vellfire zg',
-        'hilux single cabin', 'hilux v', 'hilux g', 'vellfire executive lounge'
+        'hilux single cabin', 'hilux v', 'hilux g', 'vellfire executive lounge',
+        # Adding more Toyota models with their variants
+        'vios', 'vios g', 'vios e', 'vios trd', 'new vios',
+        'corolla', 'corolla altis', 'corolla cross', 'corolla hybrid',
+        'alphard', 'alphard royal lounge', 'alphard executive lounge',
+        'alphard luxury', 'alphard hybrid', 'alphard g', 'alphard x'
     ],
     'honda': [
         'jazz', 'brio', 'civic', 'accord', 'cr-v', 'hrv', 'hr-v', 'br-v', 'mobilio',
@@ -138,7 +143,14 @@ VEHICLE_BRANDS = {
         'h6', 'h2', 'h4', 'h7', 'h8', 'h9', 'jolion', 'big dog',
         'h6 gt', 'h6 hybrid', 'h6 ultra', 'h6 gt ultra', 'h6 lux',
         'jolion ultra', 'jolion lux', 'jolion s', 'h6 premium',
-        'h6 gt lux', 'h6 gt premium'  
+        'h6 gt lux', 'h6 gt premium'
+    ],
+    'nissan': [
+        'x-trail', 'xtrail', 'livina', 'grand livina', 'serena', 'terra',
+        'kicks', 'note', 'note aura', 'elgrand', 'patrol', 'navara',
+        'grand livina', 'serena highway star', 'serena autech', 'x-trail hybrid',
+        'x-trail sport style', 'kicks e-power', 'livina xr', 'livina xv',
+        'terra ve', 'terra vl', 'serena e-power', 'note e-power'
     ]
 }
 
