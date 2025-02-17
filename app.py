@@ -7,12 +7,13 @@ import os
 from datetime import datetime
 import logging
 import threading
-import socket
+import sys
 
 # Configure logging with more detail
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s'
+    format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
+    stream=sys.stdout
 )
 logger = logging.getLogger(__name__)
 
@@ -21,26 +22,19 @@ app.config['SECRET_KEY'] = os.urandom(24)
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
-# Add health check endpoint
-@app.route('/health')
-def health_check():
-    """Simple health check endpoint"""
-    return 'OK', 200
-
-# Global variable to track processing progress
-processing_progress = {}
-
 # Ensure upload folder exists with proper permissions
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 try:
+    uploads_dir = os.path.abspath(app.config['UPLOAD_FOLDER'])
+    os.makedirs(uploads_dir, exist_ok=True)
     # Test write permissions
-    test_file = os.path.join(app.config['UPLOAD_FOLDER'], 'test.txt')
+    test_file = os.path.join(uploads_dir, '.test')
     with open(test_file, 'w') as f:
         f.write('test')
     os.remove(test_file)
-    logger.info(f"Upload folder {app.config['UPLOAD_FOLDER']} is writable")
+    logger.info(f"Upload folder {uploads_dir} is ready and writable")
 except Exception as e:
-    logger.error(f"Upload folder error: {str(e)}", exc_info=True)
+    logger.error(f"Failed to setup upload folder: {str(e)}", exc_info=True)
+    sys.exit(1)
 
 # Setup Flask-Login
 login_manager = LoginManager()
@@ -63,14 +57,18 @@ users = {
 def load_user(user_id):
     return users.get(int(user_id))
 
+# Global variable to track processing progress
+processing_progress = {}
+
 def process_file_async(input_path, output_path, task_id):
     """Process the file asynchronously and update progress."""
     try:
         logger.info(f"Starting async processing for task {task_id}")
         logger.info(f"Input path: {input_path}, Output path: {output_path}")
 
-        # Initialize processor with debug logging
+        # Initialize processor
         processor = CarWashDataProcessor()
+        logger.info("CarWashDataProcessor initialized")
 
         # Verify input file exists and is readable
         if not os.path.exists(input_path):
@@ -80,6 +78,7 @@ def process_file_async(input_path, output_path, task_id):
             return
 
         # Try to read the Excel file
+        logger.info(f"Reading Excel file: {input_path}")
         if not processor.read_excel(input_path):
             error_msg = "Failed to read Excel file. Please ensure it's a valid .xlsx file with an 'Item Notes' column."
             logger.error(error_msg)
@@ -100,6 +99,7 @@ def process_file_async(input_path, output_path, task_id):
                 logger.error(f"Error in progress callback: {str(e)}", exc_info=True)
 
         # Process the notes with progress updates
+        logger.info("Starting to process notes...")
         if not processor.process_notes(progress_callback):
             error_msg = "Error processing notes. Please check if the file contains valid data in the 'Item Notes' column."
             logger.error(error_msg)
@@ -107,6 +107,7 @@ def process_file_async(input_path, output_path, task_id):
             return
 
         # Save the processed data
+        logger.info(f"Saving processed data to {output_path}")
         if not processor.save_processed_data(output_path):
             error_msg = "Error saving processed data. Please check disk space and permissions."
             logger.error(error_msg)
@@ -119,9 +120,10 @@ def process_file_async(input_path, output_path, task_id):
     except Exception as e:
         error_msg = f"Error processing file: {str(e)}"
         logger.error(error_msg, exc_info=True)
+        logger.error(traceback.format_exc())
         processing_progress[task_id] = {'status': 'error', 'message': error_msg}
 
-# Rest of the routes remain unchanged
+# Routes
 @app.route('/')
 @login_required
 def index():
@@ -146,14 +148,6 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for('login'))
-
-@app.route('/progress/<task_id>')
-@login_required
-def get_progress(task_id):
-    """Get the current progress of file processing."""
-    progress = processing_progress.get(task_id, {'status': 'not_found'})
-    logger.info(f"Progress request for task {task_id}: {progress}")
-    return jsonify(progress)
 
 @app.route('/upload', methods=['POST'])
 @login_required
@@ -196,6 +190,14 @@ def upload_file():
         logger.error(f"Error processing file: {str(e)}", exc_info=True)
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
+@app.route('/progress/<task_id>')
+@login_required
+def get_progress(task_id):
+    """Get the current progress of file processing."""
+    progress = processing_progress.get(task_id, {'status': 'not_found'})
+    logger.info(f"Progress request for task {task_id}: {progress}")
+    return jsonify(progress)
+
 @app.route('/download/<task_id>')
 @login_required
 def download_file(task_id):
@@ -218,33 +220,22 @@ def download_file(task_id):
         flash('Error downloading file')
         return redirect(url_for('index'))
 
+@app.route('/health')
+def health_check():
+    """Simple health check endpoint"""
+    return 'OK', 200
+
 if __name__ == '__main__':
     try:
-        # Ensure upload folder exists
-        os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-        logger.info(f"Upload folder {app.config['UPLOAD_FOLDER']} is writable")
-
-        # Use port 3004 as specified in .replit configuration
         port = 3004
         host = '0.0.0.0'
-
-        # Check if port is available
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind((host, port))
-                s.close()
-        except socket.error as e:
-            logger.error(f"Port {port} is already in use. Please free up the port and try again.", exc_info=True)
-            raise
-
         logger.info(f"Starting Flask application on {host}:{port}...")
+
         app.run(
             host=host,
             port=port,
-            debug=True,
-            use_reloader=False  # Disable reloader to avoid conflicts
+            debug=False  # Set to False for production
         )
     except Exception as e:
         logger.error(f"Failed to start the application: {str(e)}", exc_info=True)
-        traceback.print_exc()
-        raise
+        sys.exit(1)

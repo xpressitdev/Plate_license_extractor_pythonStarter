@@ -437,24 +437,24 @@ class CarWashDataProcessor:
             amg_patterns = [
                 # AMG-specific models with flexible spacing and variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?([cesgls])[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base pattern
-                 r'(?:[\s-]*(?:amg|4matic[\s-]*[\+]?|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
+                 r'(?:[\s-]*(?:amg|4matic|coupe|e[\s-]*performance|avantgarde))*'  # Optional suffixes
                  r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"{m.group(1).lower()}{m.group(2)}"),
 
                 # CLS-specific models with variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?cls[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base CLS pattern
-                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|amg|e[\s-]*performance))*'  # Optional suffixes
+                 r'(?:[\s-]*(?:4matic|amg|e[\s-]*performance))*'  # Optional suffixes
                  r'(?:[\s-]*(?:amg[\s-]*line|line))?',  # Optional Line designation
                  lambda m: f"cls{m.group(1)}"),
 
                 # GT models with variants (including S variants)
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?gt[\s-]*(\d{2,3})(?:[\s-]*[s])?'  # Base GT pattern
-                 r'(?:[\s-]*(?:4matic[\s-]*[\+]?|e[\s-]*performance))*',  # Optional suffixes
+                 r'(?:[\s-]*(?:4matic|e[\s-]*performance))*',  # Optional suffixes
                  lambda m: f"gt{m.group(1)}"),
 
                 # Special case for AMG 43/53/63/65 models
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?([cesgls])[\s-]*(?:43|53|63|65)'  # AMG specific numbers
-                 r'(?:[\s-]*(?:s|4matic[\s-]*[\+]?|amg|coupe|e[\s-]*performance))*',  # Optional variants
+                 r'(?:[\s-]*(?:s|4matic|amg|coupe|e[\s-]*performance))*',  # Optional variants
                  lambda m: f"{m.group(1).lower()}{'43' if '43' in m.group(0) else '53' if '53' in m.group(0) else '63' if '63' in m.group(0) else '65'}")
             ]
 
@@ -477,30 +477,30 @@ class CarWashDataProcessor:
             # BMW model extraction with strict priority ordering
             bmw_patterns = [
                 # M Performance models with strict matching
-                (r'\bm[\s-]*(\d{3})i\b'  # M Performance pattern (e.g., M340i)
-                 r'(?:[\s-]*(?:x?drive|m[\s-]*sport|competition))*',  # Optional suffixes
+                (r'(?:bmw\s+)?m(\d{3})i(?:\s+|$)'  # M Performance pattern (e.g., M340i)
+                 r'(?:[\s-]*(?:xdrive|m[\s-]*sport|competition))*',  # Optional suffixes
                  lambda m: f"{m.group(1)}i"),
 
                 # Pure M models with variants
-                (r'\bm(\d)\b'  # M model pattern (e.g., M3, M4)
-                 r'(?:[\s-]*(?:competition|cs|x?drive))*',  # Optional suffixes
+                (r'(?:bmw\s+)?m(\d)(?:\s+|$)'  # M model pattern (e.g., M3, M4)
+                 r'(?:[\s-]*(?:competition|cs|xdrive))*',  # Optional suffixes
                  lambda m: f"m{m.group(1)}"),
 
                 # Series models with Gran Coupe and variants
-                (r'\b(\d)[\s-]*series'  # Series pattern (e.g., 3-series)
+                (r'(?:bmw\s+)?(\d)[\s-]*series'  # Series pattern (e.g., 3-series)
                  r'(?:[\s-]*(?:gran[\s-]*coupe|coupe))?'  # Optional body style
-                 r'(?:[\s-]*(?:x?drive|competition|m[\s-]*sport))*',  # Optional suffixes
+                 r'(?:[\s-]*(?:xdrive|competition|m[\s-]*sport))*',  # Optional suffixes
                  lambda m: f"{m.group(1)}-series"),
 
-                # Standard i models (prevent false matches with M Performance)
-                (r'\b(?<!m[\s-]*)(\d{3})i\b'  # Standard i pattern with negative lookbehind for 'M'
-                 r'(?:[\s-]*(?:x?drive|m[\s-]*sport|competition))*',  # Optional suffixes
+                # Standard i models
+                (r'(?:bmw\s+)?(\d{3})i(?:\s+|$)'  # Standard i pattern
+                 r'(?:[\s-]*(?:xdrive|m[\s-]*sport|competition))*',  # Optional suffixes
                  lambda m: f"{m.group(1)}i"),
 
                 # X models with clear distinction from xDrive
-                (r'\bx(\d)\b'  # X model pattern (e.g., X3, X5)
+                (r'(?:bmw\s+)?x(\d)(?:\s+|$)'  # X model pattern (e.g., X3, X5)
                  r'(?:[\s-]*(?:m[\s-]*(?:sport|performance)|competition))*'  # Optional suffixes
-                 r'(?:[\s-]*x?drive)?',  # Optional xDrive
+                 r'(?:[\s-]*xdrive)?',  # Optional xDrive
                  lambda m: f"x{m.group(1)}")
             ]
 
@@ -691,7 +691,7 @@ class CarWashDataProcessor:
             return False
 
     def save_processed_data(self, output_path=None):
-        """Save processed data to anew Excel file."""
+        """Save processed datato anew Excel file."""
         if self.df is None:
             logger.error("No data to save. Please process data first.")
             return False
