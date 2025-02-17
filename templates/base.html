@@ -14,26 +14,10 @@
     <nav class="navbar navbar-expand-md navbar-dark bg-dark fixed-top">
         <div class="container">
             <a class="navbar-brand" href="{{ url_for('index') }}">Car Wash Data Processor</a>
-            {% if current_user.is_authenticated %}
-            <div class="navbar-nav">
-                <span class="nav-item nav-link">Welcome, {{ current_user.username }}</span>
-                <a class="nav-item nav-link" href="{{ url_for('logout') }}">Logout</a>
-            </div>
-            {% endif %}
         </div>
     </nav>
 
     <main class="container">
-        <div class="flash-messages">
-            {% with messages = get_flashed_messages() %}
-                {% if messages %}
-                    {% for message in messages %}
-                        <div class="alert alert-info">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-        </div>
-        
         {% block content %}{% endblock %}
     </main>
 

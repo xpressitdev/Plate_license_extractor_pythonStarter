@@ -122,7 +122,7 @@ task = "packager.installForAll"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python app.py"
-waitForPort = 3004
+waitForPort = 5000
 
 [[workflows.workflow]]
 name = "Testing"
@@ -171,3 +171,7 @@ externalPort = 4200
 [[ports]]
 localPort = 3006
 externalPort = 5000
+
+[[ports]]
+localPort = 5000
+externalPort = 5173
