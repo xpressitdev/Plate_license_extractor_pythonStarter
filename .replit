@@ -13,35 +13,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Car Wash Data Processor"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Test Extraction"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Check Results"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Create Sample Data"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Car Wash Processor"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Test Brand Detection"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Test Model Detection"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Test Haval Models"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
@@ -64,62 +36,6 @@ task = "workflow.run"
 args = "Web App"
 
 [[workflows.workflow]]
-name = "Car Wash Data Processor"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python car_wash_processor.py"
-
-[[workflows.workflow]]
-name = "Test Extraction"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python test_car_wash.py"
-
-[[workflows.workflow]]
-name = "Check Results"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python check_results.py"
-
-[[workflows.workflow]]
-name = "Create Sample Data"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python create_sample_data.py"
-
-[[workflows.workflow]]
 name = "Car Wash Processor"
 author = "agent"
 
@@ -132,48 +48,6 @@ task = "packager.installForAll"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python car_wash_processor.py"
-
-[[workflows.workflow]]
-name = "Test Brand Detection"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python test_challenging_brands.py"
-
-[[workflows.workflow]]
-name = "Test Model Detection"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python test_challenging_brands.py"
-
-[[workflows.workflow]]
-name = "Test Haval Models"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python test_challenging_brands.py"
 
 [[workflows.workflow]]
 name = "Comprehensive Tests"

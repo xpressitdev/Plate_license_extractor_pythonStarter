@@ -8,6 +8,10 @@ from datetime import datetime
 import logging
 import threading
 import sys
+import socket
+import time
+import signal
+import psutil
 
 # Configure logging with more detail
 logging.basicConfig(
@@ -16,6 +20,63 @@ logging.basicConfig(
     stream=sys.stdout
 )
 logger = logging.getLogger(__name__)
+
+# Fixed port configuration
+PORT = 3004
+HOST = '0.0.0.0'
+
+def find_process_using_port(port):
+    """Find and return the process ID using the specified port"""
+    try:
+        for proc in psutil.process_iter(['pid', 'name']):
+            try:
+                for conn in proc.connections('inet'):
+                    if conn.laddr.port == port:
+                        return proc.pid, proc.name()
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                continue
+    except Exception as e:
+        logger.error(f"Error checking processes: {str(e)}")
+    return None, None
+
+def ensure_port_available():
+    """Ensure the port is available by checking and cleaning up if necessary"""
+    max_attempts = 3
+    for attempt in range(max_attempts):
+        try:
+            logger.info(f"Checking port {PORT} availability (attempt {attempt + 1}/{max_attempts})")
+
+            # Check if port is in use
+            pid, proc_name = find_process_using_port(PORT)
+            if pid:
+                logger.warning(f"Port {PORT} is in use by process {proc_name} (PID: {pid})")
+                try:
+                    # Try to terminate the process
+                    os.kill(pid, signal.SIGTERM)
+                    logger.info(f"Sent termination signal to process {pid}")
+                    time.sleep(2)  # Give process time to terminate
+                except ProcessLookupError:
+                    logger.info(f"Process {pid} no longer exists")
+                except PermissionError:
+                    logger.warning(f"No permission to terminate process {pid}")
+                except Exception as e:
+                    logger.error(f"Error terminating process: {str(e)}")
+
+            # Try to bind to the port
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind((HOST, PORT))
+                logger.info(f"Successfully bound to port {PORT}")
+                return True
+
+        except OSError as e:
+            logger.warning(f"Port {PORT} is not available on attempt {attempt + 1}: {e}")
+            if attempt < max_attempts - 1:
+                logger.info("Waiting before next attempt...")
+                time.sleep(2)  # Wait 2 seconds before retrying
+            continue
+
+    logger.error(f"Port {PORT} is not available after {max_attempts} attempts")
+    return False
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.urandom(24)
@@ -225,15 +286,27 @@ def health_check():
     """Simple health check endpoint"""
     return 'OK', 200
 
+
+def is_port_in_use(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(('0.0.0.0', port))
+            return False
+        except OSError:
+            return True
+
 if __name__ == '__main__':
     try:
-        port = 3004
-        host = '0.0.0.0'
-        logger.info(f"Starting Flask application on {host}:{port}...")
+        logger.info(f"Starting Flask application on {HOST}:{PORT}...")
 
+        if not ensure_port_available():
+            logger.error(f"Could not start application: Port {PORT} is not available")
+            sys.exit(1)
+
+        logger.info("Port availability confirmed, starting Flask server...")
         app.run(
-            host=host,
-            port=port,
+            host=HOST,
+            port=PORT,
             debug=False  # Set to False for production
         )
     except Exception as e:
