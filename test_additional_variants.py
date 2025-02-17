@@ -30,11 +30,13 @@ def test_jeep_variants():
     processor = CarWashDataProcessor()
 
     test_cases = [
-        # Wrangler variants
-        ("Jeep Wrangler Rubicon 4xe B1234ABC", "jeep", "wrangler rubicon"),
-        ("WRANGLER UNLIMITED SPORT BAK5678", "jeep", "wrangler unlimited"),
-        ("Jeep Wrangler Sahara 2-Door B9012XYZ", "jeep", "wrangler sahara"),
-        ("Wrangler JL Rubicon 392 B3456DEF", "jeep", "wrangler rubicon"),
+        # Wrangler variants - expecting standardized "wrangler" output
+        ("Jeep Wrangler Rubicon 4xe B1234ABC", "jeep", "wrangler"),
+        ("WRANGLER UNLIMITED SPORT BAK5678", "jeep", "wrangler"),
+        ("Jeep Wrangler Sahara 2-Door B9012XYZ", "jeep", "wrangler"),
+        ("Wrangler JL Rubicon 392 B3456DEF", "jeep", "wrangler"),
+        ("JEEP WRANGLER SPORT 4-DOOR", "jeep", "wrangler"),
+        ("Wrangler Unlimited Sahara 4xe", "jeep", "wrangler")
     ]
 
     print("\nTesting Jeep Wrangler variants...\n")
@@ -50,9 +52,9 @@ def test_kia_carnival_variants():
     processor = CarWashDataProcessor()
 
     test_cases = [
-        # Carnival variants
-        ("KIA Carnival Premium 11 Seater B1234ABC", "kia", "carnival premium"),
-        ("CARNIVAL GRAND LIMOUSINE BAK5678", "kia", "carnival grand limousine"),
+        # Carnival variants - expecting standardized "carnival" output
+        ("KIA Carnival Premium 11 Seater B1234ABC", "kia", "carnival"),
+        ("CARNIVAL GRAND LIMOUSINE BAK5678", "kia", "carnival"),
         ("Kia Carnival Hi-Limousine VIP B9012XYZ", "kia", "carnival"),
         ("All New Carnival Prestige 7 Seater B3456DEF", "kia", "carnival"),
     ]

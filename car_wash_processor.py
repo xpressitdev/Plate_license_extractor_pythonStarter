@@ -405,11 +405,11 @@ class CarWashDataProcessor:
         if brand.lower() == 'toyota':
             # Toyota model patterns with variants
             toyota_patterns = [
-                # Handle Hilux variants with clear variant distinctions
+                # Handle Hilux variants with standardized output
                 (r'hilux(?:[\s-]*(?:revo|d[\s-]*cab|double[\s-]*cabin|single[\s-]*cabin|v|g))?'  # Base with variants
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|diesel|g|v))*',  # Extended variants
                  lambda m: ('hilux revo' if 'revo' in m.group().lower()
-                          else 'hilux d-cab' if any(x in m.group().lower() for x in ['d-cab', 'double', 'dcab'])
+                          else 'hilux d-cab' if any(x in m.group().lower() for x in ['d-cab', 'double cab', 'double cabin', 'dcab'])
                           else 'hilux')),
 
                 # Handle Vellfire variants with comprehensive pattern matching
@@ -424,7 +424,7 @@ class CarWashDataProcessor:
                 (r'fortuner(?:[\s-]*vrz)?'  # Base model with optional VRZ
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',
                  lambda m: 'fortuner vrz' if re.search(r'vrz', m.group(), re.IGNORECASE) or \
-                            re.search(r'vrz', text, re.IGNORECASE) else 'fortuner'),
+                             re.search(r'vrz', text, re.IGNORECASE) else 'fortuner'),
 
                 # Handle Innova variants including Kijang prefix
                 (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
@@ -441,7 +441,7 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'kia':
-            # For Kia Carnival, capture specific variants
+            # For Kia Carnival, capture variants but return standardized output
             carnival_pattern = (
                 r'carnival(?:[\s-]*(?:grand[\s-]*limousine|hi[\s-]*limousine|premium|prestige|platinum|signature|executive|royale|vip))?'
                 r'(?:[\s-]*(?:7[\s-]*seater|11[\s-]*seater|diesel|hybrid))*'
@@ -449,15 +449,14 @@ class CarWashDataProcessor:
 
             match = re.search(carnival_pattern, text, re.IGNORECASE)
             if match:
-                full_match = match.group().lower()
-                if 'grand limousine' in full_match:
-                    return 'carnival grand limousine', 100
-                elif 'premium' in full_match:
-                    return 'carnival premium', 100
-                elif 'prestige' in full_match:
-                    return 'carnival prestige', 100
-                elif 'hi-limousine' in full_match or 'hi limousine' in full_match:
-                    return 'carnival hi-limousine', 100
+                return 'carnival', 100
+
+            # Try with brand-removed text
+            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            text_without_brand = ' ' + re.sub(r'\s+', ' ', text_without_brand).strip() + ' '
+
+            match = re.search(carnival_pattern, text_without_brand, re.IGNORECASE)
+            if match:
                 return 'carnival', 100
 
         elif brand.lower() == 'jeep':
@@ -466,13 +465,7 @@ class CarWashDataProcessor:
                 # Wrangler variants with comprehensive matching
                 (r'(?:jeep[\s-]*)?wrangler(?:[\s-]*(?:unlimited|rubicon|sahara|sport|moab|jk|jl))?'  # Base model with variants
                  r'(?:[\s-]*(?:unlimited|rubicon|sahara|sport|4xe|392|2[\s-]*door|4[\s-]*door))*',  # Additional variants
-                 lambda m: (
-                     'wrangler rubicon' if 'rubicon' in m.group().lower() else
-                     'wrangler unlimited' if 'unlimited' in m.group().lower() else
-                     'wrangler sahara' if 'sahara' in m.group().lower() else
-                     'wrangler sport' if 'sport' in m.group().lower() else
-                     'wrangler'
-                 )),
+                 lambda m: 'wrangler'),  # Standardize to just 'wrangler'
 
                 # Grand Cherokee variants
                 (r'(?:grand[\s-]*)?cherokee(?:[\s-]*(?:l|summit|limited|trackhawk))?',
@@ -480,11 +473,7 @@ class CarWashDataProcessor:
 
                 # Gladiator variants
                 (r'gladiator(?:[\s-]*(?:rubicon|sport|mojave|overland))?',
-                 lambda m: (
-                     'gladiator rubicon' if 'rubicon' in m.group().lower() else
-                     'gladiator sport' if 'sport' in m.group().lower() else
-                     'gladiator'
-                 ))
+                 lambda m: 'gladiator')
             ]
 
             for pattern, formatter in jeep_patterns:
@@ -493,6 +482,60 @@ class CarWashDataProcessor:
                     model_text = formatter(match)
                     if model_text in [m.lower() for m in models]:
                         return model_text, 100
+
+        elif brand.lower() == 'mazda':
+            # Mazda model patterns with comprehensive variant matching
+            mazda_patterns = [
+                # BT-50 variants with improved pattern matching - placed first for priority
+                (r'(?:mazda\s+)?(?:bt[-\s]*50|bt50)(?:[\s-]*(?:thunder|pro|gt|xtr|xls|xt))?(?:\s+|$)',
+                 lambda m: 'bt-50'),
+
+                # Number series (2,3,6) with or without space and model variants
+                (r'mazda[\s-]*([236])(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature))?'
+                 r'(?:[\s-]*(?:sedan|hatch|hatchback|gt|premium|luxury))*',
+                 lambda m: f"mazda{m.group(1)}"),
+
+                # Number series without brand prefix
+                (r'(?:^|\s)([236])(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature))?'
+                 r'(?:[\s-]*(?:sedan|hatch|hatchback|gt|premium|luxury))*',
+                 lambda m: f"mazda{m.group(1)}"),
+
+                # CX series with comprehensive trim levels
+                (r'(?:cx[\s-]*(?:3|30|5|50|8|9|90))(?:[\s-]*(?:sport|touring|grand[\s-]*touring|signature|gt|carbon))*',
+                 lambda m: f"cx-{re.search(r'(?:3|30|5|50|8|9|90)', m.group()).group()}"
+                            .replace('30', '3').replace('50', '5')
+                            .replace('90', '9')),
+
+                # MX-5 variants including Miata
+                (r'(?:mx[\s-]*5|miata)(?:[\s-]*(?:sport|club|grand[\s-]*touring|rf))?',
+                 lambda m: 'mx-5')
+            ]
+
+            # Normalize text: ensure spaces between words and remove double spaces
+            text = re.sub(r'([a-zA-Z])([A-Z])', r'\1 \2', text)
+            text = re.sub(r'\s+', ' ', text).strip()
+
+            # Try each pattern on the normalized text
+            for pattern, formatter in mazda_patterns:
+                match = re.search(pattern, text, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+            # Try with brand-removed text, ensuring proper spacing
+            text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
+            text_without_brand = ' ' + re.sub(r'\s+', ' ', text_without_brand).strip() + ' '
+
+            # Check patterns again on brand-removed text
+            for pattern, formatter in mazda_patterns:
+                match = re.search(pattern, text_without_brand, re.IGNORECASE)
+                if match:
+                    model_text = formatter(match)
+                    if model_text in [m.lower() for m in models]:
+                        return model_text, 100
+
+            return None, -1
 
         # Try exact matches first with word boundaries
         for model in sorted(models, key=len, reverse=True):
@@ -672,11 +715,9 @@ def main():
         if not processor.read_excel(input_file):
             logger.error("Failed to read input file. Exiting.")
             return
-
         if not processor.process_notes():
             logger.error("Failed to process notes. Exiting.")
             return
-
         processor.save_processed_data()
 
     except Exception as e:
