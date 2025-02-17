@@ -33,11 +33,11 @@ args = "Toyota Model Tests"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Web App"
+args = "Testing"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Testing"
+args = "Web App"
 
 [[workflows.workflow]]
 name = "Car Wash Processor"
@@ -110,21 +110,6 @@ task = "shell.exec"
 args = "python test_toyota_model_variants.py"
 
 [[workflows.workflow]]
-name = "Web App"
-author = "agent"
-
-[workflows.workflow.metadata]
-agentRequireRestartOnSave = false
-
-[[workflows.workflow.tasks]]
-task = "packager.installForAll"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python app.py"
-waitForPort = 5000
-
-[[workflows.workflow]]
 name = "Testing"
 author = "agent"
 
@@ -140,6 +125,21 @@ args = """
 
 python test_additional_variants.py
 """
+
+[[workflows.workflow]]
+name = "Web App"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python app.py"
+waitForPort = 3004
 
 [deployment]
 run = ["sh", "-c", "python car_wash_processor.py"]

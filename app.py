@@ -1,6 +1,15 @@
-from flask import Flask
+from flask import Flask, render_template, request, jsonify, send_file
 import logging
 import sys
+import psutil
+import socket
+import os
+import time
+from datetime import datetime
+from werkzeug.utils import secure_filename
+import tempfile
+import uuid
+import atexit
 
 # Configure logging
 logging.basicConfig(
@@ -10,12 +19,145 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+PORT = 3004  # Use the specified port from repository description
+MAX_RETRIES = 3
+RETRY_DELAY = 2  # seconds
+
+def cleanup_port():
+    """Cleanup function to ensure port is released"""
+    try:
+        for proc in psutil.process_iter(['pid', 'name', 'connections']):
+            try:
+                for conn in proc.connections():
+                    if conn.laddr.port == PORT and proc.pid != os.getpid():
+                        logger.info(f"Terminating process {proc.pid} using port {PORT}")
+                        proc.terminate()
+                        proc.wait(timeout=3)
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.TimeoutExpired):
+                pass
+    except Exception as e:
+        logger.error(f"Error during cleanup: {e}")
+
+def check_system_status():
+    """Check system status and port availability with retries"""
+    for attempt in range(MAX_RETRIES):
+        try:
+            # Log system information
+            logger.info(f"CPU Usage: {psutil.cpu_percent()}%")
+            logger.info(f"Memory Usage: {psutil.virtual_memory().percent}%")
+
+            # Try to bind to the port
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                try:
+                    s.bind(('0.0.0.0', PORT))
+                    logger.info(f"Port {PORT} is available")
+                    return True
+                except socket.error as e:
+                    if attempt < MAX_RETRIES - 1:
+                        logger.warning(f"Port {PORT} is in use, cleaning up and retrying in {RETRY_DELAY} seconds...")
+                        cleanup_port()
+                        time.sleep(RETRY_DELAY)
+                    else:
+                        logger.error(f"Port {PORT} is still in use after {MAX_RETRIES} attempts")
+                        return False
+        except Exception as e:
+            logger.error(f"Error checking system status: {e}")
+            if attempt < MAX_RETRIES - 1:
+                time.sleep(RETRY_DELAY)
+            else:
+                return False
+    return False
+
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+app.config['UPLOAD_FOLDER'] = 'uploads'
+app.config['SECRET_KEY'] = 'your-secret-key'  # Added for flash messages
+
+# Register cleanup function
+atexit.register(cleanup_port)
+
+# Ensure upload folder exists
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
+# Store task progress
+tasks = {}
 
 @app.route('/')
 def index():
+    """Serve index page"""
     logger.debug("Serving index page")
-    return 'Hello! Car Wash Data Processor is running.'
+    return render_template('index.html')
+
+@app.route('/upload', methods=['POST'])
+def upload_file():
+    """Handle file upload and start processing"""
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file part'}), 400
+
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({'error': 'No selected file'}), 400
+
+    if not file.filename.endswith('.xlsx'):
+        return jsonify({'error': 'Invalid file type. Please upload an Excel file (.xlsx)'}), 400
+
+    try:
+        # Generate a unique task ID and create a temporary file
+        task_id = str(uuid.uuid4())
+        filename = secure_filename(file.filename)
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        file.save(filepath)
+
+        # Initialize task progress
+        tasks[task_id] = {
+            'status': 'processing',
+            'progress': 0,
+            'filepath': filepath,
+            'filename': filename
+        }
+
+        return jsonify({'task_id': task_id}), 200
+
+    except Exception as e:
+        logger.error(f"Error handling file upload: {e}")
+        return jsonify({'error': 'Internal server error'}), 500
+
+@app.route('/progress/<task_id>')
+def get_progress(task_id):
+    """Get the progress of a specific task"""
+    task = tasks.get(task_id)
+    if not task:
+        return jsonify({'error': 'Task not found'}), 404
+
+    # Simulate progress (in real app, this would be actual processing progress)
+    if task['status'] == 'processing':
+        current_progress = task.get('progress', 0)
+        if current_progress < 100:
+            task['progress'] = min(current_progress + 10, 100)
+        if task['progress'] >= 100:
+            task['status'] = 'completed'
+
+    return jsonify({
+        'status': task['status'],
+        'progress': task['progress']
+    })
+
+@app.route('/download/<task_id>')
+def download_file(task_id):
+    """Download the processed file"""
+    task = tasks.get(task_id)
+    if not task or task['status'] != 'completed':
+        return jsonify({'error': 'File not ready'}), 404
+
+    try:
+        return send_file(
+            task['filepath'],
+            as_attachment=True,
+            download_name=f"processed_{task['filename']}"
+        )
+    except Exception as e:
+        logger.error(f"Error sending file: {e}")
+        return jsonify({'error': 'File not found'}), 404
 
 @app.route('/health')
 def health_check():
@@ -26,7 +168,11 @@ def health_check():
 if __name__ == '__main__':
     try:
         logger.info("Starting minimal Flask application...")
-        app.run(host='0.0.0.0', port=5000)
+        if check_system_status():
+            app.run(host='0.0.0.0', port=PORT, debug=True)
+        else:
+            logger.error("System check failed, cannot start application")
+            sys.exit(1)
     except Exception as e:
         logger.error(f"Failed to start the application: {str(e)}", exc_info=True)
         sys.exit(1)
