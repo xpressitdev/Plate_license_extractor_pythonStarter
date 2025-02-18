@@ -10,6 +10,8 @@ from werkzeug.utils import secure_filename
 import tempfile
 import uuid
 import atexit
+from socket import getaddrinfo, AF_INET, SOCK_STREAM, SOL_SOCKET, SO_REUSEADDR
+import platform
 
 # Configure logging with more detailed format
 logging.basicConfig(
@@ -113,6 +115,78 @@ def check_system_status():
                 return False
     return False
 
+def check_network_connectivity():
+    """Perform detailed network connectivity checks"""
+    try:
+        # Log system information
+        logger.info(f"Platform: {platform.platform()}")
+        logger.info(f"Python version: {platform.python_version()}")
+
+        # Check all network interfaces
+        logger.info("Network Interfaces:")
+        for interface, addrs in psutil.net_if_addrs().items():
+            logger.info(f"Interface: {interface}")
+            for addr in addrs:
+                logger.info(f"  Address: {addr.address}")
+                logger.info(f"  Netmask: {addr.netmask}")
+                logger.info(f"  Broadcast: {addr.broadcast}")
+
+        # Try to get all possible addresses for localhost
+        logger.info("Available address bindings:")
+        try:
+            addrinfo = getaddrinfo('0.0.0.0', PORT, AF_INET, SOCK_STREAM)
+            for addr in addrinfo:
+                logger.info(f"  {addr}")
+        except Exception as e:
+            logger.error(f"Error getting address info: {e}")
+
+        # Check if port is already in use
+        with socket.socket(AF_INET, SOCK_STREAM) as s:
+            s.settimeout(1)
+            try:
+                s.bind(('0.0.0.0', PORT))
+                logger.info(f"Port {PORT} is available")
+                return True
+            except socket.error as e:
+                logger.error(f"Port {PORT} is not available: {e}")
+                return False
+    except Exception as e:
+        logger.error(f"Network connectivity check failed: {e}")
+        return False
+
+def start_application():
+    """Start the Flask application with enhanced error handling"""
+    try:
+        # Perform network checks
+        if not check_network_connectivity():
+            logger.error("Network connectivity check failed")
+            return False
+
+        # Force cleanup before starting
+        cleanup_port()
+        time.sleep(2)  # Wait for port to be fully released
+
+        if check_system_status():
+            # Configure Flask for production-like settings
+            app.config['ENV'] = 'production'
+            app.config['DEBUG'] = False
+
+            # Start the Flask application
+            app.run(
+                host='0.0.0.0',
+                port=PORT,
+                debug=False,
+                threaded=True,
+                use_reloader=False
+            )
+            return True
+        else:
+            logger.error("System check failed")
+            return False
+    except Exception as e:
+        logger.error(f"Failed to start application: {e}")
+        return False
+
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 app.config['UPLOAD_FOLDER'] = 'uploads'
@@ -215,22 +289,30 @@ def download_file(task_id):
 
 @app.route('/health')
 def health_check():
-    """Simple health check endpoint"""
-    logger.debug("Health check endpoint called")
-    return 'OK', 200
+    """Health check endpoint"""
+    try:
+        # Get basic system info
+        mem = psutil.virtual_memory()
+        cpu = psutil.cpu_percent()
+
+        return jsonify({
+            'status': 'healthy',
+            'timestamp': datetime.now().isoformat(),
+            'system': {
+                'memory_used': f"{mem.percent}%",
+                'cpu_used': f"{cpu}%"
+            }
+        }), 200
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        return jsonify({'status': 'unhealthy', 'error': str(e)}), 500
 
 if __name__ == '__main__':
     try:
-        logger.info("Starting Flask application on port %d...", PORT)
-        # Force cleanup before starting
-        cleanup_port()
-        time.sleep(2)  # Wait for port to be fully released
-
-        if check_system_status():
-            app.run(host='0.0.0.0', port=PORT, debug=False)  # Disabled debug mode
-        else:
-            logger.error("System check failed, cannot start application")
+        logger.info("Starting Flask application...")
+        if not start_application():
+            logger.error("Failed to start application")
             sys.exit(1)
     except Exception as e:
-        logger.error(f"Failed to start the application: {str(e)}", exc_info=True)
+        logger.error(f"Critical error: {e}")
         sys.exit(1)
