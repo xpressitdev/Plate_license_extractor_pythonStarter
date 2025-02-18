@@ -231,14 +231,35 @@ def upload_file():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
         file.save(filepath)
 
-        # Initialize task progress
-        tasks[task_id] = {
-            'status': 'processing',
-            'progress': 0,
-            'filepath': filepath,
-            'filename': filename
-        }
-        logger.info(f"File uploaded successfully. Task ID: {task_id}") #Added logging
+        # Initialize processor and process the file
+        from car_wash_processor import CarWashDataProcessor
+        processor = CarWashDataProcessor()
+        
+        if processor.read_excel(filepath):
+            processor.process_notes(lambda current, total: tasks.update({
+                task_id: {
+                    'status': 'processing',
+                    'progress': min(int((current/total) * 100), 100),
+                    'filepath': filepath,
+                    'filename': filename
+                }
+            }))
+            
+            # Save processed file
+            output_filepath = os.path.join(app.config['UPLOAD_FOLDER'], f'processed_{filename}')
+            processor.save_processed_data(output_filepath)
+            
+            # Update task with processed file path
+            tasks[task_id] = {
+                'status': 'completed',
+                'progress': 100,
+                'filepath': output_filepath,
+                'filename': filename
+            }
+        else:
+            return jsonify({'error': 'Failed to process file'}), 500
+            
+        logger.info(f"File uploaded and processed successfully. Task ID: {task_id}")
         return jsonify({'task_id': task_id}), 200
 
     except Exception as e:
