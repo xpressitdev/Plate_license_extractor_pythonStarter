@@ -247,8 +247,9 @@ task = "shell.exec"
 args = "python analyze_visitors.py test_car_wash_data.xlsx"
 
 [deployment]
-run = ["sh", "-c", "python car_wash_processor.py"]
+run = ["sh", "-c", "python app.py"]
 deploymentTarget = "cloudrun"
+build = ["sh", "-c", "pip install -r requirements.txt"]
 
 [[ports]]
 localPort = 3000
