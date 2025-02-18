@@ -132,6 +132,13 @@ class CarWashDataProcessor:
             logger.error(f"Critical error reading Excel file: {str(e)}")
             return False
 
+    def get_total_rows(self):
+        """Get the total number of rows in the loaded DataFrame."""
+        if self.df is None:
+            logger.error("No data loaded. Please load an Excel file first.")
+            return 0
+        return len(self.df)
+
     def normalize_text(self, text):
         """Normalize text for better matching"""
         if pd.isna(text) or not isinstance(text, str):
