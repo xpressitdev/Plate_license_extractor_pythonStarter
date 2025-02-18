@@ -1,17 +1,17 @@
-from flask import Flask, render_template, request, jsonify, send_file
-import logging
-import sys
 import psutil
 import socket
 import os
 import time
 from datetime import datetime
+import logging
+import sys
+from flask import Flask, render_template, request, jsonify, send_file
 from werkzeug.utils import secure_filename
 import tempfile
 import uuid
 import atexit
 
-# Configure logging
+# Configure logging with more detailed format
 logging.basicConfig(
     level=logging.DEBUG,
     format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
@@ -75,6 +75,14 @@ def check_system_status():
             logger.info(f"CPU Usage: {psutil.cpu_percent()}%")
             logger.info(f"Memory Usage: {psutil.virtual_memory().percent}%")
 
+            # Log network interfaces with more detail
+            logger.info("Available network interfaces:")
+            for interface, addrs in psutil.net_if_addrs().items():
+                logger.info(f"  Interface: {interface}")
+                for addr in addrs:
+                    logger.info(f"    Family: {addr.family}, Address: {addr.address}, Netmask: {addr.netmask}, Broadcast: {addr.broadcast}")
+
+
             # First, find any process using our port
             pid = find_port_process()
             if pid:
@@ -85,15 +93,16 @@ def check_system_status():
             # Try to bind to the port
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
                 try:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                     s.bind(('0.0.0.0', PORT))
                     logger.info(f"Port {PORT} is available")
                     return True
                 except socket.error as e:
                     if attempt < MAX_RETRIES - 1:
-                        logger.warning(f"Port {PORT} is still in use after cleanup, retrying in {RETRY_DELAY} seconds...")
+                        logger.warning(f"Port {PORT} is still in use after cleanup, retrying in {RETRY_DELAY} seconds... Error: {e}")
                         time.sleep(RETRY_DELAY)
                     else:
-                        logger.error(f"Port {PORT} is still in use after {MAX_RETRIES} attempts")
+                        logger.error(f"Port {PORT} is still in use after {MAX_RETRIES} attempts. Error: {e}")
                         return False
 
         except Exception as e:
@@ -127,14 +136,18 @@ def index():
 @app.route('/upload', methods=['POST'])
 def upload_file():
     """Handle file upload and start processing"""
+    logger.info("Upload request received") #Added logging
     if 'file' not in request.files:
+        logger.error("No file part in request") #Added logging
         return jsonify({'error': 'No file part'}), 400
 
     file = request.files['file']
     if file.filename == '':
+        logger.error("No selected file") #Added logging
         return jsonify({'error': 'No selected file'}), 400
 
     if not file.filename.endswith('.xlsx'):
+        logger.error("Invalid file type") #Added logging
         return jsonify({'error': 'Invalid file type. Please upload an Excel file (.xlsx)'}), 400
 
     try:
@@ -151,7 +164,7 @@ def upload_file():
             'filepath': filepath,
             'filename': filename
         }
-
+        logger.info(f"File uploaded successfully. Task ID: {task_id}") #Added logging
         return jsonify({'task_id': task_id}), 200
 
     except Exception as e:
@@ -161,8 +174,10 @@ def upload_file():
 @app.route('/progress/<task_id>')
 def get_progress(task_id):
     """Get the progress of a specific task"""
+    logger.info(f"Progress request for task ID: {task_id}") #Added logging
     task = tasks.get(task_id)
     if not task:
+        logger.error(f"Task not found: {task_id}") #Added logging
         return jsonify({'error': 'Task not found'}), 404
 
     # Simulate progress (in real app, this would be actual processing progress)
@@ -172,6 +187,7 @@ def get_progress(task_id):
             task['progress'] = min(current_progress + 10, 100)
         if task['progress'] >= 100:
             task['status'] = 'completed'
+            logger.info(f"Task {task_id} completed.") #Added logging
 
     return jsonify({
         'status': task['status'],
@@ -181,8 +197,10 @@ def get_progress(task_id):
 @app.route('/download/<task_id>')
 def download_file(task_id):
     """Download the processed file"""
+    logger.info(f"Download request for task ID: {task_id}") #Added logging
     task = tasks.get(task_id)
     if not task or task['status'] != 'completed':
+        logger.error(f"File not ready for task ID: {task_id}") #Added logging
         return jsonify({'error': 'File not ready'}), 404
 
     try:
