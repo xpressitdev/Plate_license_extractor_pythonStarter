@@ -59,6 +59,10 @@ args = "Convert to CSV"
 task = "workflow.run"
 args = "Analyze Visitors"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Test Analysis"
+
 [[workflows.workflow]]
 name = "Car Wash Processor"
 author = "agent"
@@ -228,8 +232,23 @@ task = "packager.installForAll"
 task = "shell.exec"
 args = "python analyze_visitors.py 'processed_Master Data Cuci Xpress Sales (4).xlsx'"
 
+[[workflows.workflow]]
+name = "Test Analysis"
+author = "agent"
+
+[workflows.workflow.metadata]
+agentRequireRestartOnSave = false
+
+[[workflows.workflow.tasks]]
+task = "packager.installForAll"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python analyze_visitors.py test_car_wash_data.xlsx"
+
 [deployment]
 run = ["sh", "-c", "python car_wash_processor.py"]
+deploymentTarget = "cloudrun"
 
 [[ports]]
 localPort = 3000

@@ -1,48 +1,59 @@
 import pandas as pd
 from datetime import datetime, timedelta
+import random
 
 # Create sample data
 data = {
     'Date': [],
     'Customer ID': [],
-    'Item Notes': []
+    'Item Notes': [],
+    'License_Plate': [],
+    'Extracted_Brand': [],
+    'Extracted_Model': [],
+    'Order Total': []
 }
 
 # Generate sample dates
 start_date = datetime(2024, 1, 1)
-for i in range(20):
-    date = start_date + timedelta(days=i)
-    data['Date'].append(date)
-    data['Customer ID'].append(f'CUST{1000+i}')
+customer_ids = [f'CUST{1000+i}' for i in range(10)]  # 10 unique customers
+license_plates = ['B1234ABC', 'BAK5678', 'B9012XYZ', 'B3456DEF', 'B7890GHI',
+                 'BAK1011', 'B1213QRS', 'B4567TUV', 'B8901WXY', 'BAK2468']
 
-# Sample car wash notes with various formats
-sample_notes = [
-    "Toyota Avanza B 1234 ABC",
-    "HONDA JAZZ BAK 5678 Silver",
-    "B-9012-XYZ Mercedes C200 AMG",
-    "T.O.Y.O.T.A Innova KG 3456",
-    "Customer: BMW 320i, Plate: B 7890 CD",
-    "H.O.N.D.A CRV B1234EFG",
-    "dhaitsu xenia BAK4567",
-    "MERSEDES C300 B 8901 HIJ",
-    "bee-em X5 B2345KLM",
-    "ToYoTa*FoRtUnEr B-6789-NOP",
-    "Hounda Jazz RS BAK1011",
-    "merci c200 B 1213 QRS",
-    "TOYOTTA vs HONDA B4567TUV",
-    "Customer Car: BMW 320i Sport B 8901 WXY",
-    "MERC!!!BENZ C250 AMG BAK2468",
-    "daihatsuu xenia B 1357 ABC",
-    "mbenz c300 B2468DEF",
-    "Jazz RS (HONDA) BAK3579",
-    "BMW Series3 B 1470 GHI",
-    "Innova Reborn (Grey) B5892JKL"
+# Car combinations
+cars = [
+    ('Toyota', 'Avanza'),
+    ('Honda', 'Jazz'),
+    ('Mercedes', 'C200'),
+    ('Toyota', 'Innova'),
+    ('BMW', '320i'),
+    ('Honda', 'CRV'),
+    ('Daihatsu', 'Xenia'),
+    ('Mercedes', 'C300'),
+    ('BMW', 'X5'),
+    ('Toyota', 'Fortuner')
 ]
 
-data['Item Notes'] = sample_notes
+# Generate 50 entries with some customers appearing multiple times
+for i in range(50):
+    # Select a random customer and their associated data
+    cust_idx = random.randint(0, len(customer_ids)-1)
+
+    date = start_date + timedelta(days=random.randint(0, 30))
+    data['Date'].append(date)
+    data['Customer ID'].append(customer_ids[cust_idx])
+
+    brand, model = cars[cust_idx]
+    plate = license_plates[cust_idx]
+
+    # Create Item Notes combining brand and plate
+    data['Item Notes'].append(f"{brand} {model} {plate}")
+    data['License_Plate'].append(plate)
+    data['Extracted_Brand'].append(brand)
+    data['Extracted_Model'].append(model)
+    data['Order Total'].append(round(random.uniform(50, 200), 2))
 
 # Create DataFrame and save to Excel
 df = pd.DataFrame(data)
-df.to_excel('sample_car_wash_data.xlsx', index=False)
+df.to_excel('test_car_wash_data.xlsx', index=False)
 
-print("Sample data has been created in 'sample_car_wash_data.xlsx'")
+print("Sample data has been created in 'test_car_wash_data.xlsx'")
