@@ -686,6 +686,7 @@ class CarWashDataProcessor:
     def extract_brand_model(self, text):
         """Extract car brand and model from text using fuzzy matching."""
         if pd.isna(text) or not isinstance(text, str):
+            logger.warning("Invalid input text")
             return "", ""
 
         original_text = text.strip()
@@ -707,15 +708,17 @@ class CarWashDataProcessor:
         logger.info(f"Brand from direct match: {brand} with score {brand_score}")
 
         # Step 2: If no brand found by direct match, try model-based inference
-        if not brand:
+        if not brand or brand_score < self.brand_threshold:
             brand, brand_score = self.find_brand_by_model(text)
             logger.info(f"Brand from model detection: {brand} with score {brand_score}")
 
         if not brand:
+            logger.warning("No brand detected")
             return "", ""
 
         # For brand comparison cases, don't try to extract model
         if ' VS ' in text or ' THAN ' in text:
+            logger.info("Comparison text detected, skipping model extraction")
             return brand, ""
 
         # Remove the brand name and license plates for better model matching
@@ -737,12 +740,12 @@ class CarWashDataProcessor:
         logger.info(f"Model detection: {model} with score {model_score}")
         logger.debug(f"Text after brand removal: '{text_without_brand}'")
 
-        if model:
+        if model and model_score >= self.model_threshold:
             logger.info(f"Successfully extracted - Brand: {brand}, Model: {model}")
-        else:
-            logger.warning(f"Could not extract model from text: '{text_without_brand}'")
+            return brand, model
 
-        return brand, model if model else ""
+        logger.warning(f"Could not extract model from text: '{text_without_brand}'")
+        return brand, ""
 
     def process_notes(self, progress_callback=None):
         """Process notes and extract brand, model, and license plate information."""
@@ -751,8 +754,14 @@ class CarWashDataProcessor:
             return False
 
         try:
-            # Check for required column
-            if 'Item Notes' not in self.df.columns:
+            # Check for required column with case-insensitive match
+            item_notes_col = None
+            for col in self.df.columns:
+                if col.lower() == 'item notes':
+                    item_notes_col = col
+                    break
+
+            if not item_notes_col:
                 available_columns = ', '.join(self.df.columns)
                 logger.error(f"Column 'Item Notes' not found. Available columns: {available_columns}")
                 return False
@@ -776,32 +785,43 @@ class CarWashDataProcessor:
                 if progress_callback:
                     progress_callback(current_row, total_rows)
 
-                # Get the notes text
-                notes = row.get('Item Notes', '')  # Changed from 'item_notes' to 'Item Notes'
-                if pd.isna(notes) or not isinstance(notes, str):
+                try:
+                    # Get the notes text
+                    notes = row.get(item_notes_col, '')
+                    if pd.isna(notes) or not isinstance(notes, str):
+                        logger.warning(f"Invalid notes in row {index}: {notes}")
+                        continue
+
+                    # Process the text
+                    logger.info(f"Processing text: {notes}")
+                    normalized_text = self.normalize_text(notes)
+                    logger.info(f"Normalized text: {normalized_text}")
+
+                    # Extract brand and model
+                    brand, model = self.extract_brand_model(normalized_text)
+
+                    if brand:
+                        self.df.at[index, 'Extracted_Brand'] = brand
+                        logger.info(f"Extracted brand: {brand}")
+                    if model:
+                        self.df.at[index, 'Extracted_Model'] = model
+                        logger.info(f"Extracted model: {model}")
+
+                    # Extract license plate
+                    license_plate = self.extract_license_plate(normalized_text)
+                    if license_plate:
+                        self.df.at[index, 'License_Plate'] = license_plate
+                        logger.info(f"Extracted license plate: {license_plate}")
+
+                except Exception as e:
+                    logger.error(f"Error processing row {index}: {str(e)}", exc_info=True)
                     continue
 
-                # Process the text
-                logger.info(f"Processing text: {notes}")
-                normalized_text = self.normalize_text(notes)
-                logger.info(f"Normalized text: {normalized_text}")
-
-                # Extract brand and model
-                brand, model = self.extract_brand_model(normalized_text)
-                if brand:
-                    self.df.at[index, 'Extracted_Brand'] = brand
-                if model:
-                    self.df.at[index, 'Extracted_Model'] = model
-
-                # Extract license plate
-                license_plate = self.extract_license_plate(normalized_text)
-                if license_plate:
-                    self.df.at[index, 'License_Plate'] = license_plate
-
+            logger.info("Completed processing all rows")
             return True
 
         except Exception as e:
-            logger.error(f"Error processing notes: {e}", exc_info=True)
+            logger.error(f"Error processing notes: {str(e)}", exc_info=True)
             return False
 
     def save_processed_data(self, output_filepath):
@@ -815,7 +835,7 @@ class CarWashDataProcessor:
             os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
 
             # Save to Excel
-            self.df.to_excel(output_filepath, index=False)
+            self.df.to_excel(output_filepath, index=False, engine='openpyxl')
             logger.info(f"Processed data saved to: {output_filepath}")
             return True
 

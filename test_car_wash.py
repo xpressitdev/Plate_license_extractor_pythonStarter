@@ -1,5 +1,8 @@
 import pandas as pd
 from car_wash_processor import CarWashDataProcessor
+import logging
+
+logging.basicConfig(level=logging.INFO)
 
 # Create test data with various cases
 test_data = {
@@ -33,10 +36,15 @@ df.to_excel('test_car_wash_data.xlsx', index=False)
 # Process the test data
 processor = CarWashDataProcessor()
 if processor.read_excel('test_car_wash_data.xlsx'):
+    print("\nSuccessfully read test data file")
     if processor.process_notes():
+        print("\nSuccessfully processed notes")
         processor.save_processed_data('test_processed_data.xlsx')
-        
+        print("\nSaved processed data")
+
         # Read and display results
         results = pd.read_excel('test_processed_data.xlsx')
         print("\nTest Results:")
-        print(results[['Item Notes', 'Extracted_License_Plate', 'Extracted_Brand', 'Extracted_Model']])
+        print(results[['Item Notes', 'Extracted_Brand', 'Extracted_Model', 'License_Plate']])
+else:
+    print("Failed to read test data file")
