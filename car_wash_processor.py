@@ -331,7 +331,6 @@ class CarWashDataProcessor:
         for pattern in LICENSE_PLATE_PATTERNS:
             text = re.sub(pattern, '', text)
 
-        # Update the unique_model_indicators dictionary
         unique_model_indicators = {
             'xenia': 'daihatsu',
             'avanza': 'toyota',
@@ -344,10 +343,10 @@ class CarWashDataProcessor:
             'xtrail': 'nissan',
             'x-trail': 'nissan',
             'livina': 'nissan',
-            'serena': 'nissan',     # Added Serena
-            'terra': 'nissan',      # Added Terra
-            'kicks': 'nissan',      # Added Kicks
-            'note': 'nissan',       # Added Note
+            'serena': 'nissan',
+            'terra': 'nissan',
+            'kicks': 'nissan',
+            'note': 'nissan',
             'myvi': 'perodua',
             'axia': 'perodua',
             'c200': 'mercedes',
@@ -361,16 +360,16 @@ class CarWashDataProcessor:
             'carnival': 'kia',
             'hilux': 'toyota',
             'vellfire': 'toyota',
-            'xpander': 'mitsubishi',   # Added Mitsubishi models
+            'xpander': 'mitsubishi',
             'pajero': 'mitsubishi',
             'outlander': 'mitsubishi',
             'eclipse': 'mitsubishi',
             'triton': 'mitsubishi',
             'h1': 'hyundai',
             'h-1': 'hyundai',
-            'starex': 'hyundai',  # H1 Starex variant
+            'starex': 'hyundai',
             'tucson': 'hyundai',
-            'santa': 'hyundai',   # For Santa Fe
+            'santa': 'hyundai',
             'creta': 'hyundai',
             'palisade': 'hyundai',
             'accent': 'hyundai',
@@ -399,35 +398,29 @@ class CarWashDataProcessor:
         logger.debug(f"Finding model match for brand '{brand}' in text: '{text}'")
 
         if brand.lower() == 'toyota':
-            # Toyota model patterns with variants
             toyota_patterns = [
-                # Handle Hilux variants with standardized output
-                (r'hilux(?:[\s-]*(?:revo|d[\s-]*cab|double[\s-]*cabin|single[\s-]*cabin|v|g))?'  # Base with variants
-                 r'(?:[\s-]*(?:2\.[4|8]|4x[24]|diesel|g|v))*',  # Extended variants
+                (r'hilux(?:[\s-]*(?:revo|d[\s-]*cab|double[\s-]*cabin|single[\s-]*cabin|v|g))?'
+                 r'(?:[\s-]*(?:2\.[4|8]|4x[24]|diesel|g|v))*',
                  lambda m: ('hilux revo' if 'revo' in m.group().lower()
                           else 'hilux d-cab' if any(x in m.group().lower() for x in ['d-cab', 'double cab', 'double cabin', 'dcab'])
                           else 'hilux')),
 
-                # Handle Vellfire variants with comprehensive pattern matching
-                (r'vellfire(?:[\s-]*(?:royal[\s-]*lounge|golden[\s-]*eyes|executive[\s-]*lounge|zg))?'  # Base with variants
-                 r'(?:[\s-]*(?:2\.[5|4]|3\.5|hybrid|royal|executive))*',  # Extended variants
+                (r'vellfire(?:[\s-]*(?:royal[\s-]*lounge|golden[\s-]*eyes|executive[\s-]*lounge|zg))?'
+                 r'(?:[\s-]*(?:2\.[5|4]|3\.5|hybrid|royal|executive))*',
                  lambda m: ('vellfire royal lounge' if 'royal' in m.group().lower()
                           else 'vellfire golden eyes' if 'golden' in m.group().lower()
                           else 'vellfire zg' if 'zg' in m.group().lower()
                           else 'vellfire')),
 
-                # Existing Fortuner pattern with VRZ detection
-                (r'fortuner(?:[\s-]*vrz)?'  # Base model with optional VRZ
+                (r'fortuner(?:[\s-]*vrz)?'
                  r'(?:[\s-]*(?:2\.[4|8]|4x[24]|sportivo|diesel|g|v|trd[\s-]*sportivo))*',
                  lambda m: 'fortuner vrz' if re.search(r'vrz', m.group(), re.IGNORECASE) or \
                           re.search(r'vrz', text, re.IGNORECASE) else 'fortuner'),
 
-                # Handle Innova variants including Kijang prefix
-                (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'  # Base model with main variants
-                 r'(?:[\s-]*(?:v|g|q|venturer|diesel|bensin|2\.[0|4]|trd))*',  # Engine and trim variants
+                (r'(?:kijang[\s-]*)?innova[\s-]*(?:reborn|venturer)?'
+                 r'(?:[\s-]*(?:v|g|q|venturer|diesel|bensin|2\.[0|4]|trd))*',
                  lambda m: 'innova reborn' if 'reborn' in m.group().lower() else 'innova'),
 
-                # New patterns for Vios, Corolla, and Alphard
                 (r'vios(?:[\s-]*(?:g|e|trd|new))?'
                  r'(?:[\s-]*(?:1\.[5|3]|cvt|mt|at|automatic|manual))*',
                  lambda m: 'vios'),
@@ -454,7 +447,6 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'kia':
-            # For Kia Carnival, capture variants but return standardized output
             carnival_pattern = (
                 r'carnival(?:[\s-]*(?:grand[\s-]*limousine|hi[\s-]*limousine|premium|prestige|platinum|signature|executive|royale|vip))?'
                 r'(?:[\s-]*(?:7[\s-]*seater|11[\s-]*seater|diesel|hybrid))*'
@@ -464,7 +456,6 @@ class CarWashDataProcessor:
             if match:
                 return 'carnival', 100
 
-            # Try with brand-removed text
             text_without_brand = re.sub(r'\b' + re.escape(brand) + r'\b', '', text, flags=re.IGNORECASE)
             text_without_brand = ' ' + re.sub(r'\s+', ' ', text_without_brand).strip() + ' '
 
@@ -473,18 +464,14 @@ class CarWashDataProcessor:
                 return 'carnival', 100
 
         elif brand.lower() == 'jeep':
-            # Jeep model patterns with variants
             jeep_patterns = [
-                # Wrangler variants with comprehensive matching
-                (r'(?:jeep[\s-]*)?wrangler(?:[\s-]*(?:unlimited|rubicon|sahara|sport|moab|jk|jl))?'  # Base model with variants
-                 r'(?:[\s-]*(?:unlimited|rubicon|sahara|sport|4xe|392|2[\s-]*door|4[\s-]*door))*',  # Additional variants
-                 lambda m: 'wrangler'),  # Standardize to just 'wrangler'
+                (r'(?:jeep[\s-]*)?wrangler(?:[\s-]*(?:unlimited|rubicon|sahara|sport|moab|jk|jl))?'
+                 r'(?:[\s-]*(?:unlimited|rubicon|sahara|sport|4xe|392|2[\s-]*door|4[\s-]*door))*',
+                 lambda m: 'wrangler'),
 
-                # Grand Cherokee variants
                 (r'(?:grand[\s-]*)?cherokee(?:[\s-]*(?:l|summit|limited|trackhawk))?',
                  lambda m: 'grand cherokee' if 'grand' in m.group().lower() else 'cherokee'),
 
-                # Gladiator variants
                 (r'gladiator(?:[\s-]*(?:rubicon|sport|mojave|overland))?',
                  lambda m: 'gladiator')
             ]
@@ -498,21 +485,16 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'mercedes':
-            # Mercedes-AMG patterns with comprehensive variant matching
             mercedes_patterns = [
-                # C-Class AMG variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?c[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+|e[\s-]*performance))*',
                  lambda m: f"c{m.group(1)}"),
 
-                # E-Class AMG variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?e[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+|e[\s-]*performance))*',
                  lambda m: f"e{m.group(1)}"),
 
-                # GT AMG variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?gt(?:[\s-]*(?:\d{2,3}|s|r|\+|black[\s-]*series))*',
                  lambda m: 'gt'),
 
-                # CLS AMG variants
                 (r'(?:mercedes[\s-]*)?(?:amg[\s-]*)?cls[\s-]*(\d{2,3})(?:[\s-]*(?:amg|s|4matic|\+))*',
                  lambda m: f"cls{m.group(1)}")
             ]
@@ -527,21 +509,16 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'bmw':
-            # BMW patterns with comprehensive variant matching
             bmw_patterns = [
-                # Number series with or without 'i' suffix
                 (r'(?:bmw[\s-]*)?([234578])[\s-]*series(?:[\s-]*(?:gran[\s-]*coupe|coupe|sedan|touring))*',
                  lambda m: f"{m.group(1)}-series"),
 
-                # i Series variants (e.g., 320i, 330i)
                 (r'(?:bmw[\s-]*)?(\d{3})i?(?:[\s-]*(?:m[\s-]*sport|xdrive|gran[\s-]*coupe))*',
                  lambda m: f"{m.group(1)}i"),
 
-                # M Series variants
                 (r'(?:bmw[\s-]*)?m([234578])(?:[\s-]*(?:competition|cs|csl|xdrive))*',
                  lambda m: f"m{m.group(1)}"),
 
-                # X Series variants
                 (r'(?:bmw[\s-]*)?x([1-7])(?:[\s-]*(?:m|drive|xdrive|\d{2}i|competition))*',
                  lambda m: f"x{m.group(1)}")
             ]
@@ -556,29 +533,22 @@ class CarWashDataProcessor:
                         return model_text, 100
 
         elif brand.lower() == 'nissan':
-            # Nissan model patterns with simplified variant matching
             nissan_patterns = [
-                # X-Trail variants with simplified pattern
                 (r'\b(?:x[\s-]*trail|xtrail)\b',
                  lambda m: 'x-trail'),
 
-                # Livina variants with simplified pattern
                 (r'\b(?:grand[\s-]*)?livina\b',
                  lambda m: 'livina'),
 
-                # Serena variants with simplified pattern
                 (r'\b(?:serena)\b',
                  lambda m: 'serena'),
 
-                # Terra variants with simplified pattern
                 (r'\b(?:terra)\b',
                  lambda m: 'terra'),
 
-                # Kicks variants with simplified pattern
                 (r'\b(?:kicks)\b',
                  lambda m: 'kicks'),
 
-                # Note/Note Aura variants with simplified pattern
                 (r'\b(?:note)\b',
                  lambda m: 'note')
             ]
@@ -609,25 +579,19 @@ class CarWashDataProcessor:
                     return model.lower(), 100
 
         elif brand.lower() == 'mitsubishi':
-            # Mitsubishi model patterns with simplified variant matching
             mitsubishi_patterns = [
-                # Xpander variants with simplified pattern
                 (r'\b(?:xpander|all[\s-]*new[\s-]*xpander)\b',
                  lambda m: 'xpander'),
 
-                # Pajero variants with simplified pattern
                 (r'\b(?:pajero(?:[\s-]*sport)?)\b',
                  lambda m: 'pajero sport' if 'sport' in m.group().lower() else 'pajero'),
 
-                # Outlander variants with simplified pattern
                 (r'\b(?:outlander)\b',
                  lambda m: 'outlander'),
 
-                # Eclipse Cross variants with simplified pattern
                 (r'\b(?:eclipse[\s-]*cross)\b',
                  lambda m: 'eclipse cross'),
 
-                # Triton variants with simplified pattern
                 (r'\b(?:triton)\b',
                  lambda m: 'triton')
             ]
@@ -653,34 +617,27 @@ class CarWashDataProcessor:
                     return model.lower(), 100
 
         elif brand.lower() == 'hyundai':
-            # Hyundai model patterns with comprehensive variant matching
             hyundai_patterns = [
-                # H1/Starex variants with comprehensive pattern matching
                 (r'\b(?:h[\s-]*1|h[\s-]*one|h-1|starex)\b'
                  r'(?:[\s-]*(?:royale?|deluxe|crdi|cargo|passenger|van|minibus))*',
-                 lambda m: 'h1'),  # Standardize all H1/Starex variants to 'h1'
+                 lambda m: 'h1'),
 
-                # Santa Fe variants with simplified pattern
                 (r'\b(?:santa[\s-]*fe)\b'
                  r'(?:[\s-]*(?:limited|gls|sport|premium|ultimate|calligraphy))*',
                  lambda m: 'santa fe'),
 
-                # Tucson variants with simplified pattern
                 (r'\b(?:tucson)\b'
                  r'(?:[\s-]*(?:n[\s-]*line|limited|sport|ultimate|hybrid))*',
                  lambda m: 'tucson'),
 
-                # Palisade variants with simplified pattern
                 (r'\b(?:palisade)\b'
                  r'(?:[\s-]*(?:calligraphy|limited|ultimate|luxury|essential))*',
                  lambda m: 'palisade'),
 
-                # Accent variants with simplified pattern
                 (r'\b(?:accent)\b'
                  r'(?:[\s-]*(?:gls|limited|se|sel|sport))*',
                  lambda m: 'accent'),
 
-                # Elantra variants with simplified pattern
                 (r'\b(?:elantra)\b'
                  r'(?:[\s-]*(?:n[\s-]*line|limited|sport|hybrid))*',
                  lambda m: 'elantra')
@@ -739,14 +696,13 @@ class CarWashDataProcessor:
 
         # Remove common prefixes/labels while preserving the actual content
         text = re.sub(r'^(CUSTOMER:|CAR:|ID:|PLATE:)\s*', '', text)
-                # Handle special characters between letters (preserve word structure)
+        # Handle special characters between letters (preserve word structure)
         text = re.sub(r'([A-Z])[*!@#$%^&+=]([A-Z])', r'\1\2', text)
         text = re.sub(r'\s+', ' ', text).strip()
 
         logger.info(f"Normalized text: {text}")
 
         # Step 1: Try direct brand matching first
-        # This ensures we catch obvious brands before any other processing
         brand, brand_score = self.find_best_brand_match(text)
         logger.info(f"Brand from direct match: {brand} with score {brand_score}")
 
@@ -789,98 +745,89 @@ class CarWashDataProcessor:
         return brand, model if model else ""
 
     def process_notes(self, progress_callback=None):
-        """Process the Item Notes column to extract vehicle information."""
+        """Process notes and extract brand, model, and license plate information."""
         if self.df is None:
-            logger.error("No data loaded. Please read Excel file first.")
+            logger.error("No data loaded. Please load an Excel file first.")
             return False
 
         try:
+            # Check for required column
             if 'Item Notes' not in self.df.columns:
-                available_columns = ', '.join(self.df.columns) if hasattr(self.df, 'columns') else 'No columns found'
-                error_msg = f"Column 'Item Notes' not found in the Excel file. Available columns: {available_columns}"
-                logger.error(error_msg)
+                available_columns = ', '.join(self.df.columns)
+                logger.error(f"Column 'Item Notes' not found. Available columns: {available_columns}")
                 return False
-
-            # Create new columns for extracted data with empty strings as default
-            self.df['Extracted_License_Plate'] = ""
-            self.df['Extracted_Brand'] = ""
-            self.df['Extracted_Model'] = ""
 
             total_rows = len(self.df)
             logger.info(f"Processing {total_rows} rows...")
 
+            # Initialize new columns if they don't exist
+            if 'Extracted_Brand' not in self.df.columns:
+                self.df['Extracted_Brand'] = ''
+            if 'Extracted_Model' not in self.df.columns:
+                self.df['Extracted_Model'] = ''
+            if 'License_Plate' not in self.df.columns:
+                self.df['License_Plate'] = ''
+
             # Process each row
-            for idx, row in self.df.iterrows():
-                if idx % 10 == 0:  # Update progress more frequently
-                    logger.info(f"Processing row {idx}/{total_rows} ({idx/total_rows*100:.1f}%)")
-                    if progress_callback:
-                        try:
-                            progress_callback(idx, total_rows)
-                            logger.info(f"Progress callback called: {idx}/{total_rows}")
-                        except Exception as e:
-                            logger.error(f"Error in progress callback: {str(e)}")
+            for index, row in self.df.iterrows():
+                current_row = index + 1
+                logger.info(f"Processing row {index}/{total_rows} ({(index/total_rows)*100:.1f}%)")
 
-                notes = row.get('Item Notes', '')
+                if progress_callback:
+                    progress_callback(current_row, total_rows)
 
-                # Log the content of each row for debugging
-                logger.debug(f"Processing row {idx}: notes = {notes}")
-
-                # Extract information
+                # Get the notes text
+                notes = row.get('Item Notes', '')  # Changed from 'item_notes' to 'Item Notes'
                 if pd.isna(notes) or not isinstance(notes, str):
-                    logger.warning(f"Invalid notes in row {idx}: {notes}")
-                    continue  # Keep default empty string values
-
-                try:
-                    license_plate = self.extract_license_plate(notes)
-                    brand, model = self.extract_brand_model(notes)
-
-                    # Update DataFrame
-                    self.df.at[idx, 'Extracted_License_Plate'] = license_plate
-                    self.df.at[idx, 'Extracted_Brand'] = brand
-                    self.df.at[idx, 'Extracted_Model'] = model
-                except Exception as e:
-                    logger.error(f"Error processing row {idx}: {str(e)}")
                     continue
 
-            # Final progress update
-            if progress_callback:
-                try:
-                    progress_callback(total_rows, total_rows)
-                    logger.info("Final progress callback called: 100%")
-                except Exception as e:
-                    logger.error(f"Error in final progress callback: {str(e)}")
+                # Process the text
+                logger.info(f"Processing text: {notes}")
+                normalized_text = self.normalize_text(notes)
+                logger.info(f"Normalized text: {normalized_text}")
 
-            logger.info("Successfully processed notes and extracted vehicle information")
+                # Extract brand and model
+                brand, model = self.extract_brand_model(normalized_text)
+                if brand:
+                    self.df.at[index, 'Extracted_Brand'] = brand
+                if model:
+                    self.df.at[index, 'Extracted_Model'] = model
+
+                # Extract license plate
+                license_plate = self.extract_license_plate(normalized_text)
+                if license_plate:
+                    self.df.at[index, 'License_Plate'] = license_plate
+
             return True
 
         except Exception as e:
-            logger.error(f"Error processing notes: {str(e)}", exc_info=True)
+            logger.error(f"Error processing notes: {e}", exc_info=True)
             return False
 
-    def save_processed_data(self, output_path=None):
-        """Save processed data to a new Excel file."""
-        if self.df is None:
-            logger.error("No data to save. Please process data first.")
-            return False
-
+    def save_processed_data(self, output_filepath):
+        """Save the processed data to an Excel file."""
         try:
-            if output_path is None:
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                output_path = f"processed_car_wash_data_{timestamp}.xlsx"
+            if self.df is None:
+                logger.error("No data to save")
+                return False
 
-            self.df.to_excel(output_path, index=False)
-            logger.info(f"Successfully saved processed data to: {output_path}")
+            # Ensure the output directory exists
+            os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
+
+            # Save to Excel
+            self.df.to_excel(output_filepath, index=False)
+            logger.info(f"Processed data saved to: {output_filepath}")
             return True
 
         except Exception as e:
-            logger.error(f"Error saving processed data: {str(e)}")
+            logger.error(f"Error saving processed data: {e}", exc_info=True)
             return False
 
 def main():
     processor = CarWashDataProcessor()
 
     try:
-        input_file = "sample_car_wash_data.xlsx"  # Changed to use our sample file
+        input_file = "sample_car_wash_data.xlsx"
         logger.info(f"Attempting to read file: {input_file}")
         if not processor.read_excel(input_file):
             logger.error("Failed to read input file. Exiting.")
@@ -888,7 +835,10 @@ def main():
         if not processor.process_notes():
             logger.error("Failed to process notes. Exiting.")
             return
-        processor.save_processed_data()
+        output_filepath = "processed_car_wash_data.xlsx"
+        if not processor.save_processed_data(output_filepath):
+            logger.error("Failed to save processed data. Exiting.")
+            return
 
     except Exception as e:
         logger.error(f"An unexpected error occurred: {str(e)}")

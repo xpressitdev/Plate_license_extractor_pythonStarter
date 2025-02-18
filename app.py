@@ -28,29 +28,24 @@ RETRY_DELAY = 2  # seconds
 def cleanup_port():
     """Cleanup function to ensure port is released"""
     try:
-        for proc in psutil.process_iter(['pid', 'name']):
+        # Force kill any process using our port
+        for proc in psutil.process_iter(['pid', 'name', 'connections']):
             try:
-                connections = proc.net_connections()
-                for conn in connections:
-                    if hasattr(conn, 'laddr') and hasattr(conn.laddr, 'port'):
-                        if conn.laddr.port == PORT and proc.pid != os.getpid():
-                            logger.info(f"Terminating process {proc.pid} using port {PORT}")
-                            try:
-                                # First try graceful termination
-                                proc.terminate()
-                                proc.wait(timeout=1)
-                            except (psutil.TimeoutExpired, psutil.NoSuchProcess):
-                                try:
-                                    # If termination fails, force kill
-                                    logger.warning(f"Force killing process {proc.pid}")
-                                    proc.kill()
-                                    time.sleep(1)  # Give the system time to release the port
-                                except (psutil.NoSuchProcess, psutil.AccessDenied):
-                                    continue
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.Error):
+                for conn in proc.connections():
+                    if conn.laddr.port == PORT:
+                        logger.info(f"Found process {proc.pid} using port {PORT}")
+                        try:
+                            # Force kill the process
+                            proc.kill()
+                            proc.wait(timeout=2)
+                            logger.info(f"Successfully terminated process {proc.pid}")
+                            time.sleep(1)  # Give OS time to release the port
+                        except (psutil.NoSuchProcess, psutil.TimeoutExpired):
+                            continue
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue
     except Exception as e:
-        logger.error(f"Error during cleanup: {e}")
+        logger.error(f"Error during port cleanup: {e}")
 
 def find_port_process():
     """Find and log information about processes using our port"""
@@ -157,32 +152,33 @@ def check_network_connectivity():
 def start_application():
     """Start the Flask application with enhanced error handling"""
     try:
-        # Perform network checks
-        if not check_network_connectivity():
-            logger.error("Network connectivity check failed")
-            return False
-
         # Force cleanup before starting
         cleanup_port()
         time.sleep(2)  # Wait for port to be fully released
 
-        if check_system_status():
-            # Configure Flask for production-like settings
-            app.config['ENV'] = 'production'
-            app.config['DEBUG'] = False
+        # Try to bind to the port
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(('0.0.0.0', PORT))
+                logger.info(f"Successfully bound to port {PORT}")
+            except socket.error as e:
+                logger.error(f"Failed to bind to port {PORT}: {e}")
+                return False
 
-            # Start the Flask application
-            app.run(
-                host='0.0.0.0',
-                port=PORT,
-                debug=False,
-                threaded=True,
-                use_reloader=False
-            )
-            return True
-        else:
-            logger.error("System check failed")
-            return False
+        # Configure Flask
+        app.config['ENV'] = 'production'
+        app.config['DEBUG'] = False
+
+        # Start the Flask application
+        app.run(
+            host='0.0.0.0',
+            port=PORT,
+            debug=False,
+            threaded=True,
+            use_reloader=False
+        )
+        return True
     except Exception as e:
         logger.error(f"Failed to start application: {e}")
         return False
@@ -210,18 +206,18 @@ def index():
 @app.route('/upload', methods=['POST'])
 def upload_file():
     """Handle file upload and start processing"""
-    logger.info("Upload request received") #Added logging
+    logger.info("Upload request received")
     if 'file' not in request.files:
-        logger.error("No file part in request") #Added logging
+        logger.error("No file part in request")
         return jsonify({'error': 'No file part'}), 400
 
     file = request.files['file']
     if file.filename == '':
-        logger.error("No selected file") #Added logging
+        logger.error("No selected file")
         return jsonify({'error': 'No selected file'}), 400
 
     if not file.filename.endswith('.xlsx'):
-        logger.error("Invalid file type") #Added logging
+        logger.error("Invalid file type")
         return jsonify({'error': 'Invalid file type. Please upload an Excel file (.xlsx)'}), 400
 
     try:
@@ -234,21 +230,27 @@ def upload_file():
         # Initialize processor and process the file
         from car_wash_processor import CarWashDataProcessor
         processor = CarWashDataProcessor()
-        
+
+        logger.info(f"Processing file: {filename}")
         if processor.read_excel(filepath):
-            processor.process_notes(lambda current, total: tasks.update({
-                task_id: {
+            # Define the progress callback function
+            def update_progress(current, total):
+                progress = min(int((current/total) * 100), 100)
+                logger.info(f"Processing progress: {progress}%")
+                tasks[task_id] = {
                     'status': 'processing',
-                    'progress': min(int((current/total) * 100), 100),
+                    'progress': progress,
                     'filepath': filepath,
                     'filename': filename
                 }
-            }))
-            
-            # Save processed file
+
+            # Process the notes with column extraction
+            processor.process_notes(update_progress)
+
+            # Save processed file with extracted columns
             output_filepath = os.path.join(app.config['UPLOAD_FOLDER'], f'processed_{filename}')
             processor.save_processed_data(output_filepath)
-            
+
             # Update task with processed file path
             tasks[task_id] = {
                 'status': 'completed',
@@ -256,23 +258,24 @@ def upload_file():
                 'filepath': output_filepath,
                 'filename': filename
             }
+
+            logger.info(f"File processed successfully. Task ID: {task_id}")
+            return jsonify({'task_id': task_id}), 200
         else:
+            logger.error("Failed to process file - read_excel returned False")
             return jsonify({'error': 'Failed to process file'}), 500
-            
-        logger.info(f"File uploaded and processed successfully. Task ID: {task_id}")
-        return jsonify({'task_id': task_id}), 200
 
     except Exception as e:
-        logger.error(f"Error handling file upload: {e}")
+        logger.error(f"Error handling file upload: {e}", exc_info=True)
         return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/progress/<task_id>')
 def get_progress(task_id):
     """Get the progress of a specific task"""
-    logger.info(f"Progress request for task ID: {task_id}") #Added logging
+    logger.info(f"Progress request for task ID: {task_id}")
     task = tasks.get(task_id)
     if not task:
-        logger.error(f"Task not found: {task_id}") #Added logging
+        logger.error(f"Task not found: {task_id}")
         return jsonify({'error': 'Task not found'}), 404
 
     # Simulate progress (in real app, this would be actual processing progress)
@@ -282,7 +285,7 @@ def get_progress(task_id):
             task['progress'] = min(current_progress + 10, 100)
         if task['progress'] >= 100:
             task['status'] = 'completed'
-            logger.info(f"Task {task_id} completed.") #Added logging
+            logger.info(f"Task {task_id} completed.")
 
     return jsonify({
         'status': task['status'],
@@ -292,10 +295,10 @@ def get_progress(task_id):
 @app.route('/download/<task_id>')
 def download_file(task_id):
     """Download the processed file"""
-    logger.info(f"Download request for task ID: {task_id}") #Added logging
+    logger.info(f"Download request for task ID: {task_id}")
     task = tasks.get(task_id)
     if not task or task['status'] != 'completed':
-        logger.error(f"File not ready for task ID: {task_id}") #Added logging
+        logger.error(f"File not ready for task ID: {task_id}")
         return jsonify({'error': 'File not ready'}), 404
 
     try:
