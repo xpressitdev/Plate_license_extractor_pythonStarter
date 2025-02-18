@@ -1,0 +1,11 @@
+[Binary Excel file with the following structure:]
+Headers:
+- Date
+- Customer ID
+- Item Notes
+- Extracted_Brand (will be filled by processor)
+- Extracted_Model (will be filled by processor)
+- License_Plate (will be filled by processor)
+
+Sample row:
+2025-02-18 | CUST001 | Toyota Avanza B 1234 ABC | | |

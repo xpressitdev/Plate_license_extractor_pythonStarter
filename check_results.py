@@ -2,8 +2,8 @@ import pandas as pd
 import os
 
 def check_processed_data():
-    # Read the most recent processed file
-    processed_files = sorted([f for f in os.listdir('.') if f.startswith('processed_car_wash_data_')])
+    # Find the most recent processed file
+    processed_files = sorted([f for f in os.listdir('.') if f.startswith('processed_')])
     if not processed_files:
         print("No processed files found")
         return
@@ -22,25 +22,26 @@ def check_processed_data():
         print("Could not read the Excel file with any available engine")
         return
 
-    # Show more rows with actual content
-    print("\nSample rows with non-empty notes:")
-    sample_df = df[df['Item Notes'].notna() & (df['Item Notes'] != '-') & (df['Item Notes'] != '$1 tips')]
-    print(sample_df[['Item Notes', 'Extracted_License_Plate', 'Extracted_Brand', 'Extracted_Model']].head(10))
+    # Display column names
+    print("\nColumns in the file:")
+    for col in df.columns:
+        print(f"- {col}")
+
+    # Show sample rows with actual content
+    print("\nSample rows with extracted information:")
+    print("=" * 100)
+    for _, row in df.iterrows():
+        print(f"Original Note: {row['Item Notes']}")
+        print(f"License Plate: {row.get('License_Plate', 'N/A')}")
+        print(f"Brand: {row.get('Extracted_Brand', 'N/A')}")
+        print(f"Model: {row.get('Extracted_Model', 'N/A')}")
+        print("-" * 100)
 
     print("\nSummary statistics:")
     print(f"Total rows: {len(df)}")
-    print(f"Rows with non-empty notes: {len(sample_df)}")
-    print(f"Rows with extracted license plates: {df['Extracted_License_Plate'].notna().sum()}")
-    print(f"Rows with extracted brands: {df['Extracted_Brand'].notna().sum()}")
-    print(f"Rows with extracted models: {df['Extracted_Model'].notna().sum()}")
-
-    # Show some examples where we have partial matches
-    print("\nSample rows with partial information extracted:")
-    partial_matches = df[
-        (df['Extracted_License_Plate'].notna() & df['Extracted_Brand'].isna()) |
-        (df['Extracted_Brand'].notna() & df['Extracted_License_Plate'].isna())
-    ]
-    print(partial_matches[['Item Notes', 'Extracted_License_Plate', 'Extracted_Brand', 'Extracted_Model']].head(5))
+    print(f"Rows with license plates: {df['License_Plate'].notna().sum()}")
+    print(f"Rows with brands: {df['Extracted_Brand'].notna().sum()}")
+    print(f"Rows with models: {df['Extracted_Model'].notna().sum()}")
 
 if __name__ == "__main__":
     check_processed_data()

@@ -200,36 +200,59 @@ class CarWashDataProcessor:
         logger.debug(f"Searching for license plate in: '{text}'")
         text = text.upper()  # Convert all text to uppercase for consistency
 
+        # Clean up the text first - remove unnecessary characters but keep hyphens
+        text = re.sub(r'[^A-Z0-9\s-]', '', text)
+
+        # Define enhanced patterns for license plates
+        enhanced_patterns = [
+            # Pattern for B 1234 ABC format
+            r'\b([BK][\s-]*\d{1,4}[\s-]*[A-Z]{2,3})\b',
+
+            # Pattern for BAK 1234 format
+            r'\b([BK][A-Z]{1,2}[\s-]*\d{1,4})\b',
+
+            # Pattern for B1234ABC format (no spaces)
+            r'\b([BK]\d{1,4}[A-Z]{2,3})\b',
+
+            # Pattern for BAK1234 format (no spaces)
+            r'\b([BK][A-Z]{1,2}\d{1,4})\b',
+
+            # Pattern for B-1234-ABC format
+            r'\b([BK][\s-]*\d{1,4}[\s-]*[A-Z]{2,3})\b',
+
+            # Pattern for B1234-ABC format
+            r'\b([BK]\d{1,4}[\s-]*[A-Z]{2,3})\b'
+        ]
+
         # Try each pattern and keep track of all matches
         matches = []
-        for pattern in LICENSE_PLATE_PATTERNS:
+        for pattern in enhanced_patterns:
             match = re.search(pattern, text)
             if match:
                 plate = match.group(1)
-                # Clean up the plate number (remove spaces and hyphens)
+                # Clean up the plate number (standardize format)
                 plate = re.sub(r'[\s-]+', '', plate).strip()
 
-                # Basic validation - should start with B or K
-                if re.match(r'^[BK]', plate):
+                # Basic validation
+                if len(plate) >= 4 and len(plate) <= 8:  # Reasonable length check
                     matches.append(plate)
 
         if matches:
             # Sort matches by length and take the most likely one
             matches.sort(key=len, reverse=True)
 
-            # Additional validation for multiple matches
-            if len(matches) > 1:
-                # Prefer matches that follow the standard format
-                for match in matches:
-                    if re.match(r'^[BK][A-Z]{0,2}\d{1,4}$', match):
-                        logger.debug(f"Found valid license plate: {match}")
-                        return match
+            # Prefer matches that follow standard formats
+            for match in matches:
+                # Standard format validation
+                if re.match(r'^[BK][A-Z]{0,2}\d{1,4}([A-Z]{2,3})?$', match):
+                    logger.debug(f"Found valid license plate: {match}")
+                    return match
 
             # If no standard format found, return the longest match
             logger.debug(f"Found valid license plate: {matches[0]}")
             return matches[0]
 
-        return ""  # Return empty string instead of "No Input"
+        return ""
 
     def find_best_brand_match(self, text):
         """Find the best matching brand using fuzzy string matching."""
@@ -792,7 +815,13 @@ class CarWashDataProcessor:
                         logger.warning(f"Invalid notes in row {index}: {notes}")
                         continue
 
-                    # Process the text
+                    # First extract license plate from original text
+                    plate = self.extract_license_plate(notes)
+                    if plate:
+                        logger.info(f"Extracted license plate: {plate}")
+                        self.df.at[index, 'License_Plate'] = plate
+
+                    # Then normalize text for brand and model extraction
                     logger.info(f"Processing text: {notes}")
                     normalized_text = self.normalize_text(notes)
                     logger.info(f"Normalized text: {normalized_text}")
@@ -800,6 +829,7 @@ class CarWashDataProcessor:
                     # Extract brand and model
                     brand, model = self.extract_brand_model(normalized_text)
 
+                    # Update the dataframe with extracted information
                     if brand:
                         self.df.at[index, 'Extracted_Brand'] = brand
                         logger.info(f"Extracted brand: {brand}")
@@ -807,40 +837,36 @@ class CarWashDataProcessor:
                         self.df.at[index, 'Extracted_Model'] = model
                         logger.info(f"Extracted model: {model}")
 
-                    # Extract license plate
-                    license_plate = self.extract_license_plate(normalized_text)
-                    if license_plate:
-                        self.df.at[index, 'License_Plate'] = license_plate
-                        logger.info(f"Extracted license plate: {license_plate}")
-
                 except Exception as e:
-                    logger.error(f"Error processing row {index}: {str(e)}", exc_info=True)
+                    logger.error(f"Error processing row {index}: {str(e)}")
                     continue
 
             logger.info("Completed processing all rows")
             return True
 
         except Exception as e:
-            logger.error(f"Error processing notes: {str(e)}", exc_info=True)
+            logger.error(f"Error processing notes: {str(e)}")
             return False
 
     def save_processed_data(self, output_filepath):
-        """Save the processed data to an Excel file."""
+        """Save processed data to Excel file with timestamp."""
         try:
+            if not output_filepath:
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                output_filepath = f"processed_car_wash_data_{timestamp}.xlsx"
+
+            logger.info(f"Saving processed data to: {output_filepath}")
+
             if self.df is None:
-                logger.error("No data to save")
+                logger.error("No data available to save.")
                 return False
 
-            # Ensure the output directory exists
-            os.makedirs(os.path.dirname(output_filepath), exist_ok=True)
-
-            # Save to Excel
-            self.df.to_excel(output_filepath, index=False, engine='openpyxl')
-            logger.info(f"Processed data saved to: {output_filepath}")
+            self.df.to_excel(output_filepath, index=False)
+            logger.info(f"Successfully saved data to: {output_filepath}")
             return True
 
         except Exception as e:
-            logger.error(f"Error saving processed data: {e}", exc_info=True)
+            logger.error(f"Error saving processed data: {str(e)}")
             return False
 
 def main():
