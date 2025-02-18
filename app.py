@@ -21,7 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-PORT = 3005  # Changed from 3004 to avoid port conflicts
+PORT = 3000  # Port for HTTP server
 MAX_RETRIES = 3
 RETRY_DELAY = 2  # seconds
 
