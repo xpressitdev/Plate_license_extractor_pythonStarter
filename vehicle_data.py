@@ -1,3 +1,5 @@
+import re
+
 # Common car brands and their models for better matching
 VEHICLE_BRANDS = {
     'toyota': [
@@ -150,7 +152,34 @@ VEHICLE_BRANDS = {
         'kicks', 'note', 'note aura', 'elgrand', 'patrol', 'navara',
         'grand livina', 'serena highway star', 'serena autech', 'x-trail hybrid',
         'x-trail sport style', 'kicks e-power', 'livina xr', 'livina xv',
-        'terra ve', 'terra vl', 'serena e-power', 'note e-power'
+        'terra ve', 'terra vl', 'serena e-power', 'note e-power', 'march',
+        'juke', 'teana', 'murano'
+    ],
+    'audi': [
+        'a1', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'q2', 'q3', 'q5', 'q7', 'q8',
+        'tt', 'r8', 'e-tron', 'etron', 's3', 's4', 's5', 'rs3', 'rs5', 'rs6',
+        'rs7', 'sq5', 'sq7', 'a4 avant'
+    ],
+    'jaguar': [
+        'xe', 'xf', 'xj', 'f-pace', 'e-pace', 'i-pace', 'f-type', 'fpace',
+        'epace', 'ipace', 'ftype', 'xk', 'xfr'
+    ],
+    'skoda': [
+        'octavia', 'superb', 'kodiaq', 'karoq', 'fabia', 'rapid', 'kamiq',
+        'scala', 'kushaq', 'slavia', 'enyaq'
+    ],
+    'chevrolet': [
+        'captiva', 'trax', 'spin', 'aveo', 'cruze', 'colorado', 'trailblazer',
+        'spark', 'orlando', 'camaro', 'tahoe', 'corvette', 'suburban',
+        'silverado', 'blazer', 'equinox'
+    ],
+    'volvo': [
+        'xc40', 'xc60', 'xc90', 's60', 's90', 's80', 'v40', 'v60', 'v90',
+        'c40', 'c30', 'xc70'
+    ],
+    'peugeot': [
+        '2008', '3008', '5008', '208', '308', '508', '408', 'partner',
+        'rifter', 'traveller', 'expert', '108', '207', '307', '407'
     ]
 }
 
@@ -272,6 +301,74 @@ def get_brand_models(brand):
     models = VEHICLE_BRANDS.get(brand, [])
     # Convert all models to lowercase for case-insensitive matching
     return [model.lower() for model in models]
+
+# Additional brand aliases / common misspellings used for direct matching.
+# These supplement the mapping built inside the processor.
+BRAND_ALIASES = {
+    'vw': 'volkswagen',
+    'volks': 'volkswagen',
+    'rangerover': 'land rover',
+    'range rover': 'land rover',
+    'landrover': 'land rover',
+    'rrover': 'land rover',
+    'rr': 'land rover',
+    'chevy': 'chevrolet',
+    'chevorlet': 'chevrolet',
+    'jaguar': 'jaguar',
+    'audi': 'audi',
+    'skoda': 'skoda',
+    'volvo': 'volvo',
+    'peugeot': 'peugeot',
+    'peugot': 'peugeot',
+    'jimmy': 'suzuki',
+    'sirocco': 'volkswagen',
+    'scirocco': 'volkswagen',
+    'wigo': 'toyota',
+}
+
+# Model tokens that are too generic/ambiguous to reliably imply a single brand.
+# These are excluded when auto-building the model -> brand inference map.
+AMBIGUOUS_MODEL_TOKENS = {
+    'sport', 'touring', 'grand touring', 'signature', 'cross', 'series',
+    'coupe', 'convertible', 'hardtop', 'sedan', 'luxury', 'hybrid', 'premium',
+    'prestige', 'platinum', 'executive', 'vip', 'royale', 'deluxe', 'limited',
+    'one', 'gt', 'se', 'hse', 'svr', 'sti', 'wrx', 'evolution', 'cross',
+    'type', 'new', 'all new', 'roadster', 'cabrio', 'electric', '3-door',
+    '5-door', 'first edition', 'landmark', 'westminster', 'autobiography',
+    'pilot', 'note', 'march', 'spin', 'spark', 'rapid', 'soul', 'venue',
+}
+
+
+def build_model_to_brand_map():
+    """Build a model -> brand lookup from VEHICLE_BRANDS for brand inference.
+
+    Skips ambiguous/generic tokens and very short multi-brand tokens so a
+    model-only note (e.g. "VIOS", "ALPHARD") can imply its brand. Tokens that
+    map to more than one brand are dropped to avoid wrong inferences.
+    """
+    counts = {}
+    owners = {}
+    for brand, models in VEHICLE_BRANDS.items():
+        seen = set()
+        for model in models:
+            m = model.lower().strip()
+            if not m or m in AMBIGUOUS_MODEL_TOKENS:
+                continue
+            # Skip purely numeric model names (e.g. Peugeot 2008/3008): they
+            # collide with bare plate-number fragments and cause wrong brands.
+            if re.fullmatch(r'\d+', m):
+                continue
+            # Require enough specificity: length >= 4, or a distinctive
+            # letter+digit code (e.g. q7, xc60, a4, x3, k5, h6, i20).
+            if len(m) < 4 and not re.match(r'^[a-z]{1,3}-?\d{1,3}$', m):
+                continue
+            if m in seen:
+                continue
+            seen.add(m)
+            counts[m] = counts.get(m, 0) + 1
+            owners[m] = brand
+    return {m: owners[m] for m, c in counts.items() if c == 1}
+
 
 # Common patterns for license plate numbers
 LICENSE_PLATE_PATTERNS = [

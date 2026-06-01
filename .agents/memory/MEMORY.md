@@ -1,0 +1,1 @@
+- [Car wash plate/brand extraction](car-wash-extraction.md) — how customers abbreviate plates in notes and how brand inference is built; constraints that prevent false positives.

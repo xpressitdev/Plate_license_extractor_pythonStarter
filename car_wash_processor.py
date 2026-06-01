@@ -3,8 +3,10 @@ import re
 from vehicle_data import (
     VEHICLE_BRANDS,
     LICENSE_PLATE_PATTERNS,
+    BRAND_ALIASES,
     normalize_brand_name,
-    get_brand_models
+    get_brand_models,
+    build_model_to_brand_map
 )
 from fuzzywuzzy import fuzz, process
 import logging
@@ -88,6 +90,10 @@ class CarWashDataProcessor:
             'daihats': 'daihatsu'
         }
 
+        # Merge in shared brand aliases / common misspellings (vw, chevy, etc.)
+        for alias, brand in BRAND_ALIASES.items():
+            mapping_dict.setdefault(alias, brand)
+
         # Filter out noise words and add valid brand mappings
         noise_words = {'all new', 'new', 'the', 'series', 'all', 'car',
                       'store', 'dealer', 'my', 'vs', 'better', 'than', 'on',
@@ -96,6 +102,18 @@ class CarWashDataProcessor:
             if alias not in noise_words:
                 self.all_brand_variations.add(alias)
                 self.brand_mapping[alias] = brand
+
+        # Auto-build a model -> brand lookup so model-only notes imply a brand
+        self.model_to_brand = build_model_to_brand_map()
+
+        # Model tokens that look like plates (start with B/K and contain a digit),
+        # e.g. Mazda "BT-50" -> "BT50". Used to avoid extracting them as plates.
+        self.plate_like_models = set()
+        for models in VEHICLE_BRANDS.values():
+            for m in models:
+                norm = re.sub(r'[^A-Z0-9]', '', m.upper())
+                if re.match(r'^[BK]', norm) and re.search(r'\d', norm):
+                    self.plate_like_models.add(norm)
 
     def read_excel(self, file_path):
         """Read Excel file with enhanced error handling and logging."""
@@ -200,64 +218,50 @@ class CarWashDataProcessor:
         return text.strip()
 
     def extract_license_plate(self, text):
-        """Extract license plate number from text using regex patterns."""
+        """Extract license plate number from text using regex patterns.
+
+        Handles full Indonesian plates (B 1234 ABC) down to the abbreviated
+        forms customers commonly write: area letter + short digits (B92, BC8,
+        B4062) and, as a last resort, bare digit fragments (4195).
+        """
         if pd.isna(text) or not isinstance(text, str) or not text.strip():
             return ""
 
         logger.debug(f"Searching for license plate in: '{text}'")
         text = text.upper()  # Convert all text to uppercase for consistency
 
-        # Clean up the text first - remove unnecessary characters but keep hyphens
-        text = re.sub(r'[^A-Z0-9\s-]', '', text)
+        # Replace stray punctuation with spaces so tokens are cleanly separated,
+        # but keep hyphens (used inside plate/model formats).
+        text = re.sub(r'[^A-Z0-9\s-]', ' ', text)
+        text = re.sub(r'\s+', ' ', text).strip()
 
-        # Define enhanced patterns for license plates
-        enhanced_patterns = [
-            # Pattern for B 1234 ABC format
-            r'\b([BK][\s-]*\d{1,4}[\s-]*[A-Z]{2,3})\b',
-
-            # Pattern for BAK 1234 format
-            r'\b([BK][A-Z]{1,2}[\s-]*\d{1,4})\b',
-
-            # Pattern for B1234ABC format (no spaces)
-            r'\b([BK]\d{1,4}[A-Z]{2,3})\b',
-
-            # Pattern for BAK1234 format (no spaces)
-            r'\b([BK][A-Z]{1,2}\d{1,4})\b',
-
-            # Pattern for B-1234-ABC format
-            r'\b([BK][\s-]*\d{1,4}[\s-]*[A-Z]{2,3})\b',
-
-            # Pattern for B1234-ABC format
-            r'\b([BK]\d{1,4}[\s-]*[A-Z]{2,3})\b'
+        # Ordered patterns: most complete / highest-confidence formats first.
+        # Each must require a digit so brand/model words (BMW, BRIO) never match.
+        ordered_patterns = [
+            # Full standard: B 1234 ABC / B-1234-ABC / B1234ABC
+            r'\b([BK])[\s-]*(\d{1,4})[\s-]*([A-Z]{2,3})\b',
+            # Prefix letters + digits: BC 8, BAH 4480, BAC4455
+            r'\b([BK][A-Z]{1,2})[\s-]*(\d{1,4})\b',
+            # Area letter + digits only: B92, B4062, K9999
+            r'\b([BK])[\s-]*(\d{1,4})\b',
         ]
 
-        # Try each pattern and keep track of all matches
-        matches = []
-        for pattern in enhanced_patterns:
-            match = re.search(pattern, text)
-            if match:
-                plate = match.group(1)
-                # Clean up the plate number (standardize format)
-                plate = re.sub(r'[\s-]+', '', plate).strip()
+        for pattern in ordered_patterns:
+            for match in re.finditer(pattern, text):
+                plate = re.sub(r'[\s-]+', '', ''.join(match.groups())).strip()
+                # Reasonable length: B8 (2) is too ambiguous; cap at full plate.
+                # Skip tokens that are actually model names (e.g. Mazda BT-50).
+                if 3 <= len(plate) <= 9 and plate not in self.plate_like_models:
+                    logger.debug(f"Found license plate: {plate}")
+                    return plate
 
-                # Basic validation
-                if len(plate) >= 4 and len(plate) <= 8:  # Reasonable length check
-                    matches.append(plate)
-
-        if matches:
-            # Sort matches by length and take the most likely one
-            matches.sort(key=len, reverse=True)
-
-            # Prefer matches that follow standard formats
-            for match in matches:
-                # Standard format validation
-                if re.match(r'^[BK][A-Z]{0,2}\d{1,4}([A-Z]{2,3})?$', match):
-                    logger.debug(f"Found valid license plate: {match}")
-                    return match
-
-            # If no standard format found, return the longest match
-            logger.debug(f"Found valid license plate: {matches[0]}")
-            return matches[0]
+        # Fallback: a bare 3-4 digit number standing on its own is almost always
+        # an abbreviated plate in this dataset (e.g. "VIOS 4195", "MG 8963").
+        bare = re.search(r'(?<![A-Z0-9])(\d{3,4})(?![A-Z0-9])', text)
+        if bare:
+            plate = bare.group(1)
+            logger.debug(f"Found bare-number license plate: {plate}")
+            return plate
 
         return ""
 
@@ -376,7 +380,6 @@ class CarWashDataProcessor:
             'serena': 'nissan',
             'terra': 'nissan',
             'kicks': 'nissan',
-            'note': 'nissan',
             'myvi': 'perodua',
             'axia': 'perodua',
             'c200': 'mercedes',
@@ -408,9 +411,21 @@ class CarWashDataProcessor:
             'ioniq': 'hyundai',
         }
 
-        # Check each word in the text for model indicators
+        # Check each word in the text for model indicators (whole-word only, so
+        # "note"/"march" inside ordinary words don't trigger a false brand).
         for pattern, brand in unique_model_indicators.items():
-            if pattern in text:
+            if re.search(r'\b' + re.escape(pattern) + r'\b', text):
+                return brand, 100
+
+        # Auto-generated model -> brand map (covers the full model database).
+        # Match on whole-word boundaries to avoid partial false positives.
+        words = set(re.findall(r'[a-z0-9-]+', text))
+        for model, brand in self.model_to_brand.items():
+            if model in words:
+                return brand, 100
+        # Also handle multi-word models (e.g. "santa fe", "grand cherokee").
+        for model, brand in self.model_to_brand.items():
+            if ' ' in model and re.search(r'\b' + re.escape(model) + r'\b', text):
                 return brand, 100
 
         return None, -1
